@@ -224,3 +224,8 @@ UI designs come from Figma (linked in issues). Match colors, padding, and font s
   This matters most on Claude Code on the web, which pushes
   commits to GitHub automatically: a committed security review
   would go public before any human had looked at it.
+
+- **Use the `commit-discipline` skill when writing or reviewing commits** —
+  invoke it before composing or editing any commit message
+  (writing a new commit, amending, or rewording),
+  and when reviewing the commits in a branch or PR.
