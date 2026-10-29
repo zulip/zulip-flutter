@@ -301,6 +301,41 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     assert(removed);
   }
 
+  /// Adopt the outbox messages from [other], which is being replaced by this store.
+  ///
+  /// Only messages in the states that the user can restore are adopted:
+  /// [OutboxMessageState.failed] and [OutboxMessageState.waitPeriodExpired].
+  /// These are exactly the states that [takeOutboxMessage] accepts.
+  ///
+  /// A message in [OutboxMessageState.waitPeriodExpired] may still have a
+  /// send request in flight; it reaches that state when a timer expires, not
+  /// when the request ends. But the request belongs to [other]'s connection,
+  /// which is closed when [other] is disposed, so this store cannot observe
+  /// its result. And the compose box was cleared when the send started, so
+  /// the outbox message is the only remaining copy of the text.
+  ///
+  /// Messages in [OutboxMessageState.hidden] or [OutboxMessageState.waiting]
+  /// are not adopted, for the same reason: this store cannot observe the
+  /// result of their request. If such a request did reach the server, the
+  /// message can still be learned in this store through a fetch.
+  void adoptOutboxMessagesFrom(MessageStoreImpl other) {
+    assert(!_disposed);
+    for (final outboxMessage in other._outboxMessages.values) {
+      if (outboxMessage.state != OutboxMessageState.failed
+          && outboxMessage.state != OutboxMessageState.waitPeriodExpired) {
+        continue;
+      }
+      assert(!_outboxMessages.containsKey(outboxMessage.localMessageId));
+      _outboxMessages[outboxMessage.localMessageId] = outboxMessage;
+      for (final view in _messageListViews) {
+        view.addOutboxMessage(outboxMessage);
+      }
+    }
+    if (other._nextLocalMessageId > _nextLocalMessageId) {
+      _nextLocalMessageId = other._nextLocalMessageId;
+    }
+  }
+
   void _notifyMessageListViewsForOneMessage(int messageId) {
     for (final view in _messageListViews) {
       view.notifyListenersIfMessagePresent(messageId);
