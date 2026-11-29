@@ -48,9 +48,13 @@ class GravatarUrl implements AvatarUrl {
   /// as it does when we pass true for `client_gravatar`:
   ///   https://zulip.com/api/register-queue#parameter-client_gravatar
   ///
+  /// The hash is computed as Gravatar specifies,
+  /// on the trimmed and lowercased email address:
+  ///   https://docs.gravatar.com/api/avatars/hash/
+  ///
   /// See `GravatarURL.fromEmail` in zulip-mobile's src/utils/avatar.js.
   factory GravatarUrl.fromEmail(String email) {
-    final hash = md5.convert(utf8.encode(email.toLowerCase()));
+    final hash = md5.convert(utf8.encode(email.trim().toLowerCase()));
     return GravatarUrl(
       resolvedUrl: Uri.parse('$origin/avatar/$hash?d=identicon'));
   }

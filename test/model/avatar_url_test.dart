@@ -31,6 +31,11 @@ void main() {
       check(GravatarUrl.fromEmail('Name@Example.COM').get(defaultSize))
         .equals(GravatarUrl.fromEmail('name@example.com').get(defaultSize));
     });
+
+    test('computed from email, ignoring surrounding whitespace', () {
+      check(GravatarUrl.fromEmail(' name@example.com\n').get(defaultSize))
+        .equals(GravatarUrl.fromEmail('name@example.com').get(defaultSize));
+    });
   });
 
   group('FallbackAvatarUrl', () {
