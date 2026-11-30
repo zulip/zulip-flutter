@@ -2391,7 +2391,24 @@ class _ComposeBoxState extends State<ComposeBox> with PerAccountStoreAwareStateM
             trailing: _UnsubscribedChannelBannerTrailing(channelId: channelId));
         }
 
-      case DmNarrow():
+      case DmNarrow(:final otherRecipientIds):
+        final guestIds = store.realmEnableGuestUserDmWarning
+          ? otherRecipientIds.where((id) => store.getUser(id)?.role == UserRole.guest)
+          : const <int>[];
+        final guestNames = guestIds.map(store.userDisplayName).toList();
+        if (guestNames.isNotEmpty) {
+          banner = _Banner(
+            intent: _BannerIntent.warning,
+            label: zulipLocalizations.composeBoxBannerLabelDmWithGuest(
+              guestNames.length,
+              guestNames.length < 2
+                ? guestNames.single
+                : zulipLocalizations.twoPartListWithAnd(
+                  guestNames.take(guestNames.length - 1).join(', '),
+                  guestNames.last)),
+            useSmallerText: true);
+        }
+
       case CombinedFeedNarrow():
       case MentionsNarrow():
       case StarredMessagesNarrow():
