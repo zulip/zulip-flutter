@@ -519,6 +519,22 @@ class ZulipLocalizationsSv extends ZulipLocalizations {
       'You cannot send messages to unknown users.';
 
   @override
+  String twoPartListWithAnd(String head, String tail) {
+    return '$head and $tail';
+  }
+
+  @override
+  String composeBoxBannerLabelDmWithGuest(int num, String userNames) {
+    String _temp0 = intl.Intl.pluralLogic(
+      num,
+      locale: localeName,
+      other: '$userNames are guests in this organization.',
+      one: '$userNames is a guest in this organization.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get composeBoxBannerLabelCannotSendUnspecifiedReason =>
       'You cannot send messages here.';
 

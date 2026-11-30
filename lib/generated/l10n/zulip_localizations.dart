@@ -6,7 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'zulip_localizations_ar.dart';
@@ -108,8 +108,7 @@ abstract class ZulipLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -117,9 +116,7 @@ abstract class ZulipLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1007,6 +1004,18 @@ abstract class ZulipLocalizations {
   /// In en, this message translates to:
   /// **'You cannot send messages to unknown users.'**
   String get composeBoxBannerLabelUnknownDmRecipient;
+
+  /// Joins the last item of a list of names onto the rest, as in "Alice, Bob and Charlie".
+  ///
+  /// In en, this message translates to:
+  /// **'{head} and {tail}'**
+  String twoPartListWithAnd(String head, String tail);
+
+  /// Label text for a compose-box banner when the DM conversation includes one or more guest users.
+  ///
+  /// In en, this message translates to:
+  /// **'{num, plural, =1{{userNames} is a guest in this organization.} other{{userNames} are guests in this organization.}}'**
+  String composeBoxBannerLabelDmWithGuest(int num, String userNames);
 
   /// Label text for a banner replacing the compose box when you cannot send messages in the channel for an unspecified reason.
   ///
