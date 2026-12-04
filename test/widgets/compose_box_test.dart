@@ -1978,6 +1978,21 @@ void main() {
           zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
       });
 
+      testWidgets('dismiss the banner', (tester) async {
+        final guestUser = eg.user(fullName: 'Alice', role: UserRole.guest);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withUser(guestUser.userId, selfUserId: eg.selfUser.userId),
+          otherUsers: [guestUser],
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+
+        await tester.tap(find.byIcon(ZulipIcons.remove));
+        await tester.pump();
+        checkBannerWithLabel(isShown: false,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+      });
+
       testWidgets('no banner when no recipient is a guest', (tester) async {
         final otherUsers = [
           eg.user(fullName: 'Alice', role: UserRole.member),

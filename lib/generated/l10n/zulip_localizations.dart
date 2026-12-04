@@ -1053,6 +1053,12 @@ abstract class ZulipLocalizations {
   /// **'Subscribe'**
   String get composeBoxBannerButtonSubscribe;
 
+  /// Tooltip for the button to dismiss a compose-box banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get composeBoxBannerButtonDismiss;
+
   /// Label text for the compose-box banner when you are editing a message.
   ///
   /// In en, this message translates to:

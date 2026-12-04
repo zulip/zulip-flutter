@@ -548,6 +548,9 @@ class ZulipLocalizationsJa extends ZulipLocalizations {
   String get composeBoxBannerButtonSubscribe => '購読する';
 
   @override
+  String get composeBoxBannerButtonDismiss => 'Dismiss';
+
+  @override
   String get composeBoxBannerLabelEditMessage => 'メッセージを編集';
 
   @override

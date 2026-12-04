@@ -656,6 +656,10 @@
   "@composeBoxBannerButtonSubscribe": {
     "description": "Label text for the 'Subscribe' button in the compose-box banner when you are viewing an unsubscribed channel."
   },
+  "composeBoxBannerButtonDismiss": "Dismiss",
+  "@composeBoxBannerButtonDismiss": {
+    "description": "Tooltip for the button to dismiss a compose-box banner."
+  },
   "composeBoxBannerLabelEditMessage": "Edit message",
   "@composeBoxBannerLabelEditMessage": {
     "description": "Label text for the compose-box banner when you are editing a message."

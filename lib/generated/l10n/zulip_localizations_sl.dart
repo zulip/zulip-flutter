@@ -582,6 +582,9 @@ class ZulipLocalizationsSl extends ZulipLocalizations {
   String get composeBoxBannerButtonSubscribe => 'Naroči se';
 
   @override
+  String get composeBoxBannerButtonDismiss => 'Dismiss';
+
+  @override
   String get composeBoxBannerLabelEditMessage => 'Uredi sporočilo';
 
   @override
