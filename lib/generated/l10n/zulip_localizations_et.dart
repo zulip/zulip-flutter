@@ -569,6 +569,9 @@ class ZulipLocalizationsEt extends ZulipLocalizations {
   String get composeBoxBannerButtonSubscribe => 'Telli';
 
   @override
+  String get composeBoxBannerButtonDismiss => 'Dismiss';
+
+  @override
   String get composeBoxBannerLabelEditMessage => 'Muuda sõnumit';
 
   @override
