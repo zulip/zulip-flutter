@@ -174,6 +174,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
     btnLabelAttLowIntDanger: const Color(0xffc0070a),
     btnLabelAttLowIntInfo: const Color(0xff2347c6),
     btnLabelAttLowIntNeutral: const Color(0xff535663), // grey/600
+    btnLabelAttLowIntWarning: const Color(0xffa96a05),
     btnLabelAttMediumIntDanger: const Color(0xffac0508),
     btnLabelAttMediumIntInfo: const Color(0xff1027a6),
     btnLabelAttMediumIntWarning: const Color(0xff764607),
@@ -286,6 +287,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
     btnLabelAttLowIntDanger: const Color(0xffff8b7c),
     btnLabelAttLowIntInfo: const Color(0xff84a8fd),
     btnLabelAttLowIntNeutral: const Color(0xffaaadba), // grey/300
+    btnLabelAttLowIntWarning: const Color(0xffeba002),
     btnLabelAttMediumIntDanger: const Color(0xffff8b7c),
     btnLabelAttMediumIntInfo: const Color(0xff97b6fe),
     btnLabelAttMediumIntWarning: const Color(0xfff8b325),
@@ -407,6 +409,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
     required this.btnLabelAttLowIntDanger,
     required this.btnLabelAttLowIntInfo,
     required this.btnLabelAttLowIntNeutral,
+    required this.btnLabelAttLowIntWarning,
     required this.btnLabelAttMediumIntDanger,
     required this.btnLabelAttMediumIntInfo,
     required this.btnLabelAttMediumIntWarning,
@@ -520,6 +523,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
   final Color btnLabelAttLowIntDanger;
   final Color btnLabelAttLowIntInfo;
   final Color btnLabelAttLowIntNeutral;
+  final Color btnLabelAttLowIntWarning;
   final Color btnLabelAttMediumIntDanger;
   final Color btnLabelAttMediumIntInfo;
   final Color btnLabelAttMediumIntWarning;
@@ -627,6 +631,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
     Color? btnLabelAttLowIntDanger,
     Color? btnLabelAttLowIntInfo,
     Color? btnLabelAttLowIntNeutral,
+    Color? btnLabelAttLowIntWarning,
     Color? btnLabelAttMediumIntDanger,
     Color? btnLabelAttMediumIntInfo,
     Color? btnLabelAttMediumIntWarning,
@@ -729,6 +734,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
       btnLabelAttLowIntDanger: btnLabelAttLowIntDanger ?? this.btnLabelAttLowIntDanger,
       btnLabelAttLowIntInfo: btnLabelAttLowIntInfo ?? this.btnLabelAttLowIntInfo,
       btnLabelAttLowIntNeutral: btnLabelAttLowIntNeutral ?? this.btnLabelAttLowIntNeutral,
+      btnLabelAttLowIntWarning: btnLabelAttLowIntWarning ?? this.btnLabelAttLowIntWarning,
       btnLabelAttMediumIntDanger: btnLabelAttMediumIntDanger ?? this.btnLabelAttMediumIntDanger,
       btnLabelAttMediumIntInfo: btnLabelAttMediumIntInfo ?? this.btnLabelAttMediumIntInfo,
       btnLabelAttMediumIntWarning: btnLabelAttMediumIntWarning ?? this.btnLabelAttMediumIntWarning,
@@ -838,6 +844,7 @@ class DesignVariables extends ThemeExtension<DesignVariables> {
       btnLabelAttLowIntDanger: Color.lerp(btnLabelAttLowIntDanger, other.btnLabelAttLowIntDanger, t)!,
       btnLabelAttLowIntInfo: Color.lerp(btnLabelAttLowIntInfo, other.btnLabelAttLowIntInfo, t)!,
       btnLabelAttLowIntNeutral: Color.lerp(btnLabelAttLowIntNeutral, other.btnLabelAttLowIntNeutral, t)!,
+      btnLabelAttLowIntWarning: Color.lerp(btnLabelAttLowIntWarning, other.btnLabelAttLowIntWarning, t)!,
       btnLabelAttMediumIntDanger: Color.lerp(btnLabelAttMediumIntDanger, other.btnLabelAttMediumIntDanger, t)!,
       btnLabelAttMediumIntInfo: Color.lerp(btnLabelAttMediumIntInfo, other.btnLabelAttMediumIntInfo, t)!,
       btnLabelAttMediumIntWarning: Color.lerp(btnLabelAttMediumIntWarning, other.btnLabelAttMediumIntWarning, t)!,
