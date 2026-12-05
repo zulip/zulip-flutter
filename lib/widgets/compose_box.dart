@@ -291,15 +291,18 @@ class ComposeContentController extends ComposeController<ContentValidationError>
       : TextRange.collapsed(text.length);
   }
 
-  /// Inserts [newText] in [text], setting off with an empty line before and after.
+  /// Inserts [newText] in [text], on lines of its own.
   ///
   /// Assumes [newText] is not empty and consists entirely of complete lines
   /// (each line ends with a newline).
   ///
+  /// If [padWithEmptyLines] is true (the default),
+  /// also sets [newText] off with an empty line before and after.
+  ///
   /// Inserts at [insertionIndex]. If that's zero, no empty line is added before.
   ///
   /// If there is already an empty line before or after, does not add another.
-  void insertPadded(String newText) {
+  void insertPadded(String newText, {bool padWithEmptyLines = true}) {
     assert(newText.isNotEmpty);
     assert(newText.endsWith('\n'));
     final i = insertionIndex();
@@ -308,15 +311,20 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     if (textBefore.isEmpty || textBefore == '\n' || textBefore.endsWith('\n\n')) {
       paddingBefore = ''; // At start of input, or just after an empty line.
     } else if (textBefore.endsWith('\n')) {
-      paddingBefore = '\n'; // After a complete but non-empty line.
+      paddingBefore = padWithEmptyLines ? '\n' : ''; // After a complete but non-empty line.
     } else {
-      paddingBefore = '\n\n'; // After an incomplete line.
+      paddingBefore = padWithEmptyLines ? '\n\n' : '\n'; // After an incomplete line.
     }
     if (text.substring(i.start).startsWith('\n')) {
-      final partial = value.replaced(i, paddingBefore + newText);
+      // The newline that already follows ends the inserted text's last line,
+      // or else is the empty line after it.
+      final insertedText = padWithEmptyLines
+        ? newText
+        : newText.substring(0, newText.length - 1);
+      final partial = value.replaced(i, paddingBefore + insertedText);
       value = partial.copyWith(selection: TextSelection.collapsed(offset: partial.selection.start + 1));
     } else {
-      value = value.replaced(i, '$paddingBefore$newText\n');
+      value = value.replaced(i, '$paddingBefore$newText${padWithEmptyLines ? '\n' : ''}');
     }
   }
 
@@ -376,7 +384,8 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     final placeholder = inlineLink(linkText, '');
     _uploads[tag] = (filename: filename, placeholder: placeholder);
     notifyListeners(); // _uploads change could affect validationErrors
-    value = value.replaced(insertionIndex(), '$placeholder\n\n');
+    // Match zulip-web: the link goes on its own line, with no empty lines.
+    insertPadded('$placeholder\n', padWithEmptyLines: false);
     return tag;
   }
 
