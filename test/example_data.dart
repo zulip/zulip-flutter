@@ -1446,6 +1446,7 @@ InitialSnapshot initialSnapshot({
   bool? realmAllowMessageEditing,
   int? realmMessageContentEditLimitSeconds,
   bool? realmEnableReadReceipts,
+  bool? realmEnableGuestUserDmWarning,
   Uri? realmIconUrl,
   bool? realmPresenceDisabled,
   Map<String, RealmDefaultExternalAccount>? realmDefaultExternalAccounts,
@@ -1515,6 +1516,8 @@ InitialSnapshot initialSnapshot({
     realmAllowMessageEditing: realmAllowMessageEditing ?? true,
     realmMessageContentEditLimitSeconds: realmMessageContentEditLimitSeconds,
     realmEnableReadReceipts: realmEnableReadReceipts ?? true,
+    // no default; allow `null` to simulate servers without this
+    realmEnableGuestUserDmWarning: realmEnableGuestUserDmWarning,
     realmIconUrl: realmIconUrl ?? _realmIcon,
     realmPresenceDisabled: realmPresenceDisabled ?? false,
     realmDefaultExternalAccounts: realmDefaultExternalAccounts ?? {},

@@ -1807,7 +1807,7 @@ class _Banner extends StatelessWidget {
     required this.label,
     this.useSmallerText = false,
     this.trailing,
-    this.padEnd = true, // ignore: unused_element_parameter
+    this.padEnd = true,
   });
 
   final _BannerIntent intent;
@@ -2097,6 +2097,8 @@ class _ComposeBoxState extends State<ComposeBox> with PerAccountStoreAwareStateM
   ComposeBoxController? _controller;
 
   PerAccountStore? _store;
+
+  bool _guestDmWarningDismissed = false;
 
   @override
   void restoreMessageNotSent(int localMessageId) async {
@@ -2391,7 +2393,29 @@ class _ComposeBoxState extends State<ComposeBox> with PerAccountStoreAwareStateM
             trailing: _UnsubscribedChannelBannerTrailing(channelId: channelId));
         }
 
-      case DmNarrow():
+      case DmNarrow(:final otherRecipientIds):
+        final guestIds = store.realmEnableGuestUserDmWarning && !_guestDmWarningDismissed
+          ? otherRecipientIds.where((id) => store.getUser(id)?.role == UserRole.guest)
+          : const <int>[];
+        final guestNames = guestIds.map(store.userDisplayName).toList();
+        if (guestNames.isNotEmpty) {
+          banner = _Banner(
+            intent: _BannerIntent.warning,
+            label: zulipLocalizations.composeBoxBannerLabelDmWithGuest(
+              guestNames.length,
+              guestNames.length < 2
+                ? guestNames.single
+                : zulipLocalizations.twoPartListWithAnd(
+                  guestNames.take(guestNames.length - 1).join(', '),
+                  guestNames.last)),
+            trailing: ZulipIconButton(icon: ZulipIcons.remove,
+              tooltip: zulipLocalizations.composeBoxBannerButtonDismiss,
+              onPressed: () => setState(() => _guestDmWarningDismissed = true),
+              intent: .warning,
+              backgroundWhenPressed: false),
+            padEnd: false);
+        }
+
       case CombinedFeedNarrow():
       case MentionsNarrow():
       case StarredMessagesNarrow():

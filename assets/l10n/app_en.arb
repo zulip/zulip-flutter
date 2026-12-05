@@ -616,6 +616,22 @@
   "@composeBoxBannerLabelUnknownDmRecipient": {
     "description": "Label text for a banner replacing the compose box when you cannot send messages in the DM conversation because one or more members are unknown."
   },
+  "twoPartListWithAnd": "{head} and {tail}",
+  "@twoPartListWithAnd": {
+    "description": "Joins the last item of a list of names onto the rest, as in \"Alice, Bob and Charlie\".",
+    "placeholders": {
+      "head": {"type": "String", "example": "Alice, Bob"},
+      "tail": {"type": "String", "example": "Charlie"}
+    }
+  },
+  "composeBoxBannerLabelDmWithGuest": "{num, plural, =1{{userNames} is a guest in this organization.} other{{userNames} are guests in this organization.}}",
+  "@composeBoxBannerLabelDmWithGuest": {
+    "description": "Label text for a compose-box banner when the DM conversation includes one or more guest users.",
+    "placeholders": {
+      "num": {"type": "int", "example": "2"},
+      "userNames": {"type": "String", "example": "Alice, Bob and Charlie"}
+    }
+  },
   "composeBoxBannerLabelCannotSendUnspecifiedReason": "You cannot send messages here.",
   "@composeBoxBannerLabelCannotSendUnspecifiedReason": {
     "description": "Label text for a banner replacing the compose box when you cannot send messages in the channel for an unspecified reason."
@@ -639,6 +655,10 @@
   "composeBoxBannerButtonSubscribe": "Subscribe",
   "@composeBoxBannerButtonSubscribe": {
     "description": "Label text for the 'Subscribe' button in the compose-box banner when you are viewing an unsubscribed channel."
+  },
+  "composeBoxBannerButtonDismiss": "Dismiss",
+  "@composeBoxBannerButtonDismiss": {
+    "description": "Tooltip for the button to dismiss a compose-box banner."
   },
   "composeBoxBannerLabelEditMessage": "Edit message",
   "@composeBoxBannerLabelEditMessage": {
