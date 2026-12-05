@@ -55,8 +55,9 @@ class ZulipWebUiKitButton extends StatelessWidget {
       case (.medium,  .neutral):
       case (.high,    .neutral):
       case (.minimal, .warning):
-      case (.low,     .warning):
         throw UnimplementedError();
+      case (.low,     .warning):
+        return Colors.transparent;
       case (.medium,  .warning):
         return designVariables.btnBgAttMediumIntWarningNormal;
       case (.high,    .warning):
@@ -160,8 +161,9 @@ class ZulipWebUiKitButton extends StatelessWidget {
       case (.medium,  .neutral):
       case (.high,    .neutral):
       case (.minimal, .warning):
-      case (.low,     .warning):
         throw UnimplementedError();
+      case (.low,     .warning):
+        result = designVariables.btnLabelAttLowIntWarning;
       case (.medium,  .warning):
         result = designVariables.btnLabelAttMediumIntWarning;
       case (.high,    .warning):
