@@ -291,17 +291,17 @@ class ComposeContentController extends ComposeController<ContentValidationError>
       : TextRange.collapsed(text.length);
   }
 
-  /// Inserts [newText] in [text], setting off with an empty line before and after.
+  /// Inserts [newText] in [text], on lines of its own.
   ///
   /// Assumes [newText] is not empty and consists entirely of complete lines
   /// (each line ends with a newline).
   ///
+  /// If [padWithEmptyLines] is true (the default),
+  /// also sets [newText] off with an empty line before and after.
+  ///
   /// Inserts at [insertionIndex]. If that's zero, no empty line is added before.
   ///
   /// If there is already an empty line before or after, does not add another.
-  ///
-  /// If [padWithEmptyLines] is false, [newText] is instead only set off
-  /// by a line break before and after, with no empty line.
   void insertPadded(String newText, {bool padWithEmptyLines = true}) {
     assert(newText.isNotEmpty);
     assert(newText.endsWith('\n'));

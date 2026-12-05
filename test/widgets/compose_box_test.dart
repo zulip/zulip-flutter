@@ -389,6 +389,8 @@ void main() {
           'a^',      'b\n',  'a\nb\n^', padWithEmptyLines: false);
         testInsertPadded('one line, complete',
           'a\n^',    'b\n',  'a\nb\n^', padWithEmptyLines: false);
+        testInsertPadded('between lines',
+          'a\n^\nc',  'b\n',  'a\nb\n^c', padWithEmptyLines: false);
         testInsertPadded('before a newline, line incomplete',
           'a^\nc',   'b\n',  'a\nb\n^c', padWithEmptyLines: false);
         testInsertPadded('before a newline, at start of input',
@@ -1718,34 +1720,6 @@ void main() {
       check(controller!.content.text)
         .equals('[한국어 파일.txt]('
           '/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/한국어 파일.txt)\n');
-    });
-
-    testWidgets('no extra newline before the link when already at start of a line', (tester) async {
-      TypingNotifier.debugEnable = false;
-      addTearDown(TypingNotifier.debugReset);
-
-      final channel = eg.stream();
-      final narrow = eg.topicNarrow(channel.streamId, 'a topic');
-      await prepareComposeBox(tester,
-        narrow: narrow, subscriptions: [eg.subscription(channel)]);
-      await enterContent(tester, 'first line\n');
-      await tester.pump();
-
-      testBinding.pickFilesResult = [XFile.fromData(
-        utf8.encode('asdf'),
-        path: '/some/path/file.txt',
-        length: 4,
-      )];
-      connection.prepare(json: UploadFileResult(url:
-        '/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/file.txt').toJson());
-      await tester.tap(find.byIcon(ZulipIcons.attach_file));
-      await tester.pump();
-      check(controller!.content.text)
-        .equals('first line\n[Uploading file.txt…]()\n');
-
-      await tester.pump(Duration.zero);
-      check(controller!.content.text)
-        .equals('first line\n[file.txt](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/file.txt)\n');
     });
 
     group('attach from keyboard', () {
