@@ -633,6 +633,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
+  icu4x:
+    dependency: "direct main"
+    description:
+      name: icu4x
+      sha256: "33c0a3129925f0c7d7d3f6118ae6d8e67b8d78ace257d3252b767b77680cadaa"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.4.0"
   image_picker:
     dependency: "direct main"
     description:

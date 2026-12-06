@@ -20,6 +20,7 @@ import 'image.dart';
 import 'inset_shadow.dart';
 import 'katex.dart';
 import 'lightbox.dart';
+import 'locale_timestamp.dart';
 import 'message_list.dart';
 import 'poll.dart';
 import 'profile.dart';
@@ -1446,17 +1447,11 @@ class GlobalTime extends StatelessWidget {
   final GlobalTimeNode node;
   final TextStyle ambientTextStyle;
 
-  // Since https://github.com/flutter/flutter/commit/3ea161909,
-  // DateFormat with 'j'-prefix pattern (used by locale default pattern below)
-  // emits U+202F (NARROW NO-BREAK SPACE) character as a separator between time
-  // and its period (AM/PM), instead of the space character.
-  // So, do the same for 12-hour format here.
   static final _format12 =
     intl.DateFormat('EEE, MMM d, y').addPattern('h:mm\u{202F}aa', ', ');
   static final _format24 =
     intl.DateFormat('EEE, MMM d, y').addPattern('Hm', ', ');
-  static final _formatLocaleDefault =
-    intl.DateFormat('EEE, MMM d, y').addPattern('jm', ', ');
+  static final _dateFormat = intl.DateFormat('EEE, MMM d, y');
 
   @override
   Widget build(BuildContext context) {
@@ -1464,13 +1459,14 @@ class GlobalTime extends StatelessWidget {
     final twentyFourHourTimeMode = store.userSettings.twentyFourHourTime;
     // Design taken from css for `.rendered_markdown & time` in web,
     //   see zulip:web/styles/rendered_markdown.css .
-    // TODO(i18n): localize; see plan with ffi in #45
-    final format = switch (twentyFourHourTimeMode) {
-      TwentyFourHourTimeMode.twelveHour => _format12,
-      TwentyFourHourTimeMode.twentyFourHour => _format24,
-      TwentyFourHourTimeMode.localeDefault => _formatLocaleDefault,
+    final dateTime = node.datetime.toLocal();
+    // TODO(i18n): localize date formatting (see #45)
+    final text = switch (twentyFourHourTimeMode) {
+      TwentyFourHourTimeMode.twelveHour => _format12.format(dateTime),
+      TwentyFourHourTimeMode.twentyFourHour => _format24.format(dateTime),
+      TwentyFourHourTimeMode.localeDefault => '${_dateFormat.format(dateTime)}, '
+        '${formatLocaleTime(dateTime, ZulipLocalizations.of(context).localeName)}',
     };
-    final text = format.format(node.datetime.toLocal());
     final contentTheme = ContentTheme.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
