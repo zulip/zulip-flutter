@@ -4,6 +4,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let notificationTapEventListener = NotificationTapEventListener()
+  private let notificationHostApi = NotificationHostApiImpl()
 
   override func application(
     _ application: UIApplication,
@@ -32,7 +33,25 @@ import UIKit
     )
 
     NotificationHostApiSetup.setUp(
-      binaryMessenger: binaryMessenger, api: NotificationHostApiImpl())
+      binaryMessenger: binaryMessenger, api: notificationHostApi)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+  ) {
+    super.application(
+      application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+    notificationHostApi.didRegisterForRemoteNotifications(deviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didFailToRegisterForRemoteNotificationsWithError error: Error
+  ) {
+    super.application(
+      application, didFailToRegisterForRemoteNotificationsWithError: error)
+    notificationHostApi.didFailToRegisterForRemoteNotifications(error: error)
   }
 
   override func userNotificationCenter(

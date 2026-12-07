@@ -70,6 +70,20 @@ abstract class NotificationHostApi {
   /// Not implemented on Android.
   @async
   IosNotificationAuthorizationStatus iosRequestAuthorization();
+
+  /// On iOS, register with APNs, and return the device token.
+  ///
+  /// This calls `UIApplication.registerForRemoteNotifications`,
+  /// and completes when the app delegate gets the result:
+  /// `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`,
+  /// or else `application(_:didFailToRegisterForRemoteNotificationsWithError:)`,
+  /// in which case this throws.
+  /// See docs:
+  ///   https://developer.apple.com/documentation/uikit/uiapplication/registerforremotenotifications()
+  ///
+  /// Not implemented on Android.
+  @async
+  Uint8List iosRegisterApns();
 }
 
 /// An event stream that emits a notification payload

@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../api/core.dart';
 import '../api/notifications.dart';
@@ -95,9 +97,6 @@ class NotificationService {
         await _getFcmToken();
 
       case TargetPlatform.iOS: // TODO(#324): defer requesting notif permission
-        await ZulipBinding.instance.firebaseInitializeApp(
-          options: kFirebaseOptionsIos);
-
         if (!await _iosRequestAuthorization()) {
           // TODO(#324): request only "provisional" permission at this stage:
           //   https://github.com/zulip/zulip-flutter/issues/324#issuecomment-1771400325
@@ -152,8 +151,20 @@ class NotificationService {
   }
 
   Future<void> _getApnsToken() async {
-    final value = await ZulipBinding.instance.firebaseMessaging.getAPNSToken();
-    // TODO(#323) warn user if getAPNSToken returns null, or doesn't timely return
+    // TODO(#323) warn user if registering fails, or doesn't timely return
+    final Uint8List deviceToken;
+    try {
+      deviceToken = await ZulipBinding.instance.notificationPigeonApi
+        .iosRegisterApns();
+    } on PlatformException catch (e) {
+      // TODO(log)
+      // TODO retry, if the error might be transient (like no network)
+      assert(debugLog("notif APNs registration failed: $e"));
+      return;
+    }
+    // Uppercase hexadecimal: the form Zulip servers already have
+    // for existing installs, which got it from firebase_messaging.
+    final value = hex.encode(deviceToken).toUpperCase();
     assert(debugLog("notif APNs token: $value"));
     token.value = value;
   }

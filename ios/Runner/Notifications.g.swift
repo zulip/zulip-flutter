@@ -359,6 +359,18 @@ protocol NotificationHostApi {
   ///
   /// Not implemented on Android.
   func iosRequestAuthorization() async throws -> IosNotificationAuthorizationStatus
+  /// On iOS, register with APNs, and return the device token.
+  ///
+  /// This calls `UIApplication.registerForRemoteNotifications`,
+  /// and completes when the app delegate gets the result:
+  /// `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`,
+  /// or else `application(_:didFailToRegisterForRemoteNotificationsWithError:)`,
+  /// in which case this throws.
+  /// See docs:
+  ///   https://developer.apple.com/documentation/uikit/uiapplication/registerforremotenotifications()
+  ///
+  /// Not implemented on Android.
+  func iosRegisterApns() async throws -> FlutterStandardTypedData
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -393,6 +405,32 @@ class NotificationHostApiSetup {
       }
     } else {
       iosRequestAuthorizationChannel.setMessageHandler(nil)
+    }
+    /// On iOS, register with APNs, and return the device token.
+    ///
+    /// This calls `UIApplication.registerForRemoteNotifications`,
+    /// and completes when the app delegate gets the result:
+    /// `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`,
+    /// or else `application(_:didFailToRegisterForRemoteNotificationsWithError:)`,
+    /// in which case this throws.
+    /// See docs:
+    ///   https://developer.apple.com/documentation/uikit/uiapplication/registerforremotenotifications()
+    ///
+    /// Not implemented on Android.
+    let iosRegisterApnsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.zulip.NotificationHostApi.iosRegisterApns\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      iosRegisterApnsChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.iosRegisterApns()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      iosRegisterApnsChannel.setMessageHandler(nil)
     }
   }
 }

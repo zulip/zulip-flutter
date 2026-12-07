@@ -1,5 +1,5 @@
 import 'package:checks/checks.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zulip/host/notifications.dart';
 import 'package:zulip/notifications/receive.dart';
@@ -40,6 +40,8 @@ void main() {
       testBinding.notificationPigeonApi.iosRequestAuthorizationResult =
         IosNotificationAuthorizationStatus.denied;
       await init();
+      check(testBinding.notificationPigeonApi.takeIosRegisterApnsCallCount())
+        .equals(0);
       check(NotificationService.instance.token.value).isNull();
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
@@ -47,7 +49,26 @@ void main() {
       testBinding.notificationPigeonApi.iosRequestAuthorizationResult =
         IosNotificationAuthorizationStatus.notDetermined;
       await init();
-      check(NotificationService.instance.token.value).equals('012abc');
+      check(NotificationService.instance.token.value).equals('012ABC');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  });
+
+  group('iOS: APNs registration', () {
+    testWidgets('use device token, in uppercase hex', (tester) async {
+      await init();
+      check(testBinding.notificationPigeonApi.takeIosRegisterApnsCallCount())
+        .equals(1);
+      check(NotificationService.instance.token.value).equals('012ABC');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('no token if registration fails', (tester) async {
+      testBinding.notificationPigeonApi.iosRegisterApnsException =
+        PlatformException(
+          code: 'Error Domain=NSCocoaErrorDomain Code=3000'
+            ' "no valid “aps-environment” entitlement string found for application"',
+          message: 'NSError');
+      await init();
+      check(NotificationService.instance.token.value).isNull();
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 }

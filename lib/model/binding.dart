@@ -424,6 +424,9 @@ class NotificationPigeonApi {
   Future<notif_pigeon.IosNotificationAuthorizationStatus> iosRequestAuthorization() =>
     _hostApi.iosRequestAuthorization();
 
+  /// For details, see [notif_pigeon.NotificationHostApi.iosRegisterApns].
+  Future<Uint8List> iosRegisterApns() => _hostApi.iosRegisterApns();
+
   /// An event stream that emits a notification payload
   /// when a notification is tapped.
   ///

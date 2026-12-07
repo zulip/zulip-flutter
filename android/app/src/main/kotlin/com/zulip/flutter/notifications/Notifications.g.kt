@@ -385,6 +385,20 @@ interface NotificationHostApi {
    * Not implemented on Android.
    */
   suspend fun iosRequestAuthorization(): IosNotificationAuthorizationStatus
+  /**
+   * On iOS, register with APNs, and return the device token.
+   *
+   * This calls `UIApplication.registerForRemoteNotifications`,
+   * and completes when the app delegate gets the result:
+   * `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`,
+   * or else `application(_:didFailToRegisterForRemoteNotificationsWithError:)`,
+   * in which case this throws.
+   * See docs:
+   *   https://developer.apple.com/documentation/uikit/uiapplication/registerforremotenotifications()
+   *
+   * Not implemented on Android.
+   */
+  suspend fun iosRegisterApns(): ByteArray
 
   companion object {
     /** The codec used by NotificationHostApi. */
@@ -402,6 +416,23 @@ interface NotificationHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.iosRequestAuthorization())
+              } catch (exception: Throwable) {
+                NotificationsPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.zulip.NotificationHostApi.iosRegisterApns$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.iosRegisterApns())
               } catch (exception: Throwable) {
                 NotificationsPigeonUtils.wrapError(exception)
               }

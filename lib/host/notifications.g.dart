@@ -305,6 +305,35 @@ class NotificationHostApi {
     ;
     return pigeonVar_replyValue! as IosNotificationAuthorizationStatus;
   }
+
+  /// On iOS, register with APNs, and return the device token.
+  ///
+  /// This calls `UIApplication.registerForRemoteNotifications`,
+  /// and completes when the app delegate gets the result:
+  /// `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`,
+  /// or else `application(_:didFailToRegisterForRemoteNotificationsWithError:)`,
+  /// in which case this throws.
+  /// See docs:
+  ///   https://developer.apple.com/documentation/uikit/uiapplication/registerforremotenotifications()
+  ///
+  /// Not implemented on Android.
+  Future<Uint8List> iosRegisterApns() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.zulip.NotificationHostApi.iosRegisterApns$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as Uint8List;
+  }
 }
 
 /// An event stream that emits a notification payload

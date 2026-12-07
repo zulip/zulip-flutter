@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -380,12 +381,14 @@ class TestZulipBinding extends ZulipBinding {
   }
 
   /// The value `firebaseMessaging.getToken` will initialize the token to,
-  /// and that `firebaseMessaging.getAPNSToken` will return.
+  /// and the device token `notificationPigeonApi.iosRegisterApns`
+  /// will return, in hex.
   ///
   /// After `firebaseMessaging.getToken` has been called once,
   /// this has no effect on it.
   set initialPushToken(String value) {
     (_firebaseMessaging ??= FakeFirebaseMessaging())._initialToken = value;
+    notificationPigeonApi._apnsToken = value;
   }
 
   @override
@@ -797,24 +800,6 @@ class FakeFirebaseMessaging extends Fake implements FirebaseMessaging {
   @override
   Stream<String> get onTokenRefresh => _tokenController.stream;
 
-  @override
-  Future<String?> getAPNSToken() async {
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.iOS:
-      case TargetPlatform.macOS:
-        // In principle the APNs token is unrelated to any FCM token.
-        // But for tests it's convenient to have just one version of
-        // [TestBinding.initialPushToken].
-        return _initialToken;
-
-      case TargetPlatform.android:
-      case TargetPlatform.linux:
-      case TargetPlatform.windows:
-      case TargetPlatform.fuchsia:
-        return null;
-    }
-  }
-
   //|//////////////////////////////
   // Messages.
 
@@ -1097,6 +1082,33 @@ class FakeNotificationPigeonApi implements NotificationPigeonApi {
   Future<IosNotificationAuthorizationStatus> iosRequestAuthorization() async {
     _iosRequestAuthorizationCallCount++;
     return iosRequestAuthorizationResult;
+  }
+
+  /// The device token [iosRegisterApns] will return, in hex.
+  ///
+  /// See [TestZulipBinding.initialPushToken].
+  String? _apnsToken;
+
+  /// The exception [iosRegisterApns] will throw, if any.
+  PlatformException? iosRegisterApnsException;
+
+  int takeIosRegisterApnsCallCount() {
+    final result = _iosRegisterApnsCallCount;
+    _iosRegisterApnsCallCount = 0;
+    return result;
+  }
+  int _iosRegisterApnsCallCount = 0;
+
+  @override
+  Future<Uint8List> iosRegisterApns() async {
+    _iosRegisterApnsCallCount++;
+    if (iosRegisterApnsException != null) {
+      throw iosRegisterApnsException!;
+    }
+    assert(_apnsToken != null,
+      'Tests that call [NotificationService.start] on iOS'
+      ' must set `testBinding.initialPushToken` first.');
+    return Uint8List.fromList(hex.decode(_apnsToken!));
   }
 
   final _notificationTapEventsStreamController =
