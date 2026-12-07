@@ -8,6 +8,32 @@ import 'dart:typed_data' show Float64List, Int32List, Int64List;
 
 import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
+
+Object? _extractReplyValueOrThrow(
+    List<Object?>? replyList,
+    String channelName, {
+    required bool isNullValid,
+}) {
+  if (replyList == null) {
+    throw PlatformException(
+      code: 'channel-error',
+      message: 'Unable to establish connection on channel: "$channelName".',
+    );
+  } else if (replyList.length > 1) {
+    throw PlatformException(
+      code: replyList[0]! as String,
+      message: replyList[1] as String?,
+      details: replyList[2],
+    );
+  } else if (!isNullValid && (replyList.isNotEmpty && replyList[0] == null)) {
+    throw PlatformException(
+      code: 'null-error',
+      message: 'Host platform returned null value for non-null return value.',
+    );
+  }
+  return replyList.firstOrNull;
+}
+
 bool _deepEquals(Object? a, Object? b) {
   if (identical(a, b)) {
     return true;
@@ -70,6 +96,19 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
+
+/// On iOS, whether the app may show notifications.
+///
+/// This mirrors `UNAuthorizationStatus`.
+/// See docs:
+///   https://developer.apple.com/documentation/usernotifications/unauthorizationstatus
+enum IosNotificationAuthorizationStatus {
+  notDetermined,
+  denied,
+  authorized,
+  provisional,
+  ephemeral;
+}
 
 sealed class NotificationTapEvent {
 }
@@ -188,11 +227,14 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    }    else if (value is IosNotificationTapEvent) {
+    }    else if (value is IosNotificationAuthorizationStatus) {
       buffer.putUint8(129);
+      writeValue(buffer, value.index);
+    }    else if (value is IosNotificationTapEvent) {
+      buffer.putUint8(130);
       writeValue(buffer, value.encode());
     }    else if (value is AndroidNotificationTapEvent) {
-      buffer.putUint8(130);
+      buffer.putUint8(131);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -203,8 +245,11 @@ class _PigeonCodec extends StandardMessageCodec {
   Object? readValueOfType(int type, ReadBuffer buffer) {
     switch (type) {
       case 129:
-        return IosNotificationTapEvent.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : IosNotificationAuthorizationStatus.values[value];
       case 130:
+        return IosNotificationTapEvent.decode(readValue(buffer)!);
+      case 131:
         return AndroidNotificationTapEvent.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -213,6 +258,54 @@ class _PigeonCodec extends StandardMessageCodec {
 }
 
 const StandardMethodCodec pigeonMethodCodec = StandardMethodCodec(_PigeonCodec());
+
+class NotificationHostApi {
+  /// Constructor for [NotificationHostApi]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  NotificationHostApi({
+      BinaryMessenger? binaryMessenger, 
+      String messageChannelSuffix = '', 
+      })
+      : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+
+  /// On iOS, ask the user to authorize the app to show notifications,
+  /// with alerts, badges and sounds,
+  /// and report the resulting authorization status.
+  ///
+  /// This calls `UNUserNotificationCenter.requestAuthorization`,
+  /// whose result says only whether the user granted any authorization,
+  /// and then reads the status from
+  /// `UNUserNotificationCenter.notificationSettings`.
+  /// See docs:
+  ///   https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:)
+  ///
+  /// Not implemented on Android.
+  Future<IosNotificationAuthorizationStatus> iosRequestAuthorization() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.zulip.NotificationHostApi.iosRequestAuthorization$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as IosNotificationAuthorizationStatus;
+  }
+}
 
 /// An event stream that emits a notification payload
 /// when a notification is tapped.

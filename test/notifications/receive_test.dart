@@ -1,6 +1,7 @@
 import 'package:checks/checks.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zulip/host/notifications.dart';
 import 'package:zulip/notifications/receive.dart';
 
 import '../model/binding.dart';
@@ -23,10 +24,30 @@ void main() {
   // The token logic is tested end-to-end in `test/model/push_device_test.dart`.
 
   group('permissions', () {
-    testWidgets('request permission', (tester) async {
+    testWidgets('Android: request permission', (tester) async {
       await init();
       check(testBinding.firebaseMessaging.takeRequestPermissionCalls())
         .length.equals(1);
-    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('iOS: request authorization', (tester) async {
+      await init();
+      check(testBinding.notificationPigeonApi
+        .takeIosRequestAuthorizationCallCount()).equals(1);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iOS: no token if authorization denied', (tester) async {
+      testBinding.notificationPigeonApi.iosRequestAuthorizationResult =
+        IosNotificationAuthorizationStatus.denied;
+      await init();
+      check(NotificationService.instance.token.value).isNull();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iOS: get token even if authorization not determined', (tester) async {
+      testBinding.notificationPigeonApi.iosRequestAuthorizationResult =
+        IosNotificationAuthorizationStatus.notDetermined;
+      await init();
+      check(NotificationService.instance.token.value).equals('012abc');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 }

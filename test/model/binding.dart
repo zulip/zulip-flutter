@@ -1082,6 +1082,23 @@ class FakeAndroidNotificationHostApi implements AndroidNotificationHostApi {
 }
 
 class FakeNotificationPigeonApi implements NotificationPigeonApi {
+  /// The status [iosRequestAuthorization] will return.
+  IosNotificationAuthorizationStatus iosRequestAuthorizationResult =
+    IosNotificationAuthorizationStatus.authorized;
+
+  int takeIosRequestAuthorizationCallCount() {
+    final result = _iosRequestAuthorizationCallCount;
+    _iosRequestAuthorizationCallCount = 0;
+    return result;
+  }
+  int _iosRequestAuthorizationCallCount = 0;
+
+  @override
+  Future<IosNotificationAuthorizationStatus> iosRequestAuthorization() async {
+    _iosRequestAuthorizationCallCount++;
+    return iosRequestAuthorizationResult;
+  }
+
   final _notificationTapEventsStreamController =
     StreamController<NotificationTapEvent>();
 

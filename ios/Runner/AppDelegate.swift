@@ -30,6 +30,9 @@ import UIKit
       with: binaryMessenger,
       streamHandler: notificationTapEventListener
     )
+
+    NotificationHostApiSetup.setUp(
+      binaryMessenger: binaryMessenger, api: NotificationHostApiImpl())
   }
 
   override func userNotificationCenter(

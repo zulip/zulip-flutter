@@ -29,6 +29,32 @@ final class PigeonError: Error {
   }
 }
 
+private func wrapResult(_ result: Any?) -> [Any?] {
+  return [result]
+}
+
+private func wrapError(_ error: Any) -> [Any?] {
+  if let pigeonError = error as? PigeonError {
+    return [
+      pigeonError.code,
+      pigeonError.message,
+      pigeonError.details,
+    ]
+  }
+  if let flutterError = error as? FlutterError {
+    return [
+      flutterError.code,
+      flutterError.message,
+      flutterError.details,
+    ]
+  }
+  return [
+    "\(error)",
+    "\(Swift.type(of: error))",
+    "Stacktrace: \(Thread.callStackSymbols)",
+  ]
+}
+
 enum NotificationsPigeonInternal {
   static func isNullish(_ value: Any?) -> Bool {
     guard let innerValue = value else {
@@ -158,6 +184,19 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 }
 
 
+/// On iOS, whether the app may show notifications.
+///
+/// This mirrors `UNAuthorizationStatus`.
+/// See docs:
+///   https://developer.apple.com/documentation/usernotifications/unauthorizationstatus
+enum IosNotificationAuthorizationStatus: Int, CaseIterable {
+  case notDetermined = 0
+  case denied = 1
+  case authorized = 2
+  case provisional = 3
+  case ephemeral = 4
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 /// This protocol should not be extended by any user class outside of the generated file.
 protocol NotificationTapEvent {
@@ -256,8 +295,14 @@ private class NotificationsPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
     case 129:
-      return IosNotificationTapEvent.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return IosNotificationAuthorizationStatus(rawValue: enumResultAsInt)
+      }
+      return nil
     case 130:
+      return IosNotificationTapEvent.fromList(self.readValue() as! [Any?])
+    case 131:
       return AndroidNotificationTapEvent.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -267,11 +312,14 @@ private class NotificationsPigeonCodecReader: FlutterStandardReader {
 
 private class NotificationsPigeonCodecWriter: FlutterStandardWriter {
   override func writeValue(_ value: Any) {
-    if let value = value as? IosNotificationTapEvent {
+    if let value = value as? IosNotificationAuthorizationStatus {
       super.writeByte(129)
+      super.writeValue(value.rawValue)
+    } else if let value = value as? IosNotificationTapEvent {
+      super.writeByte(130)
       super.writeValue(value.toList())
     } else if let value = value as? AndroidNotificationTapEvent {
-      super.writeByte(130)
+      super.writeByte(131)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -295,6 +343,59 @@ class NotificationsPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable
 
 var notificationsPigeonMethodCodec = FlutterStandardMethodCodec(readerWriter: NotificationsPigeonCodecReaderWriter());
 
+
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol NotificationHostApi {
+  /// On iOS, ask the user to authorize the app to show notifications,
+  /// with alerts, badges and sounds,
+  /// and report the resulting authorization status.
+  ///
+  /// This calls `UNUserNotificationCenter.requestAuthorization`,
+  /// whose result says only whether the user granted any authorization,
+  /// and then reads the status from
+  /// `UNUserNotificationCenter.notificationSettings`.
+  /// See docs:
+  ///   https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:)
+  ///
+  /// Not implemented on Android.
+  func iosRequestAuthorization() async throws -> IosNotificationAuthorizationStatus
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class NotificationHostApiSetup {
+  static var codec: FlutterStandardMessageCodec { NotificationsPigeonCodec.shared }
+  /// Sets up an instance of `NotificationHostApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: NotificationHostApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// On iOS, ask the user to authorize the app to show notifications,
+    /// with alerts, badges and sounds,
+    /// and report the resulting authorization status.
+    ///
+    /// This calls `UNUserNotificationCenter.requestAuthorization`,
+    /// whose result says only whether the user granted any authorization,
+    /// and then reads the status from
+    /// `UNUserNotificationCenter.notificationSettings`.
+    /// See docs:
+    ///   https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:)
+    ///
+    /// Not implemented on Android.
+    let iosRequestAuthorizationChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.zulip.NotificationHostApi.iosRequestAuthorization\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      iosRequestAuthorizationChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.iosRequestAuthorization()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      iosRequestAuthorizationChannel.setMessageHandler(nil)
+    }
+  }
+}
 
 private class PigeonStreamHandler<ReturnType>: NSObject, FlutterStreamHandler {
   private let wrapper: PigeonEventChannelWrapper<ReturnType>

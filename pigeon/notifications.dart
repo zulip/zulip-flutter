@@ -41,6 +41,37 @@ class AndroidNotificationTapEvent extends NotificationTapEvent {
   final String dataUrl;
 }
 
+/// On iOS, whether the app may show notifications.
+///
+/// This mirrors `UNAuthorizationStatus`.
+/// See docs:
+///   https://developer.apple.com/documentation/usernotifications/unauthorizationstatus
+enum IosNotificationAuthorizationStatus {
+  notDetermined,
+  denied,
+  authorized,
+  provisional,
+  ephemeral,
+}
+
+@HostApi()
+abstract class NotificationHostApi {
+  /// On iOS, ask the user to authorize the app to show notifications,
+  /// with alerts, badges and sounds,
+  /// and report the resulting authorization status.
+  ///
+  /// This calls `UNUserNotificationCenter.requestAuthorization`,
+  /// whose result says only whether the user granted any authorization,
+  /// and then reads the status from
+  /// `UNUserNotificationCenter.notificationSettings`.
+  /// See docs:
+  ///   https://developer.apple.com/documentation/usernotifications/unusernotificationcenter/requestauthorization(options:completionhandler:)
+  ///
+  /// Not implemented on Android.
+  @async
+  IosNotificationAuthorizationStatus iosRequestAuthorization();
+}
+
 /// An event stream that emits a notification payload
 /// when a notification is tapped.
 ///
