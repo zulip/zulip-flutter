@@ -198,7 +198,7 @@ void main() {
       PushDeviceManager.debugAutoPause = true;
       addTearDown(() => PushDeviceManager.debugAutoPause = false);
       await prepare();
-      testBinding.firebaseMessagingInitialToken = '123';
+      testBinding.initialPushToken = '123';
       addTearDown(NotificationService.debugReset);
       NotificationService.debugBackgroundIsolateIsLive = false;
       await runWithHttpClient(NotificationService.instance.start);

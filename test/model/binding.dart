@@ -379,10 +379,12 @@ class TestZulipBinding extends ZulipBinding {
     _firebaseInitialized = true;
   }
 
-  /// The value `firebaseMessaging.getToken` will initialize the token to.
+  /// The value `firebaseMessaging.getToken` will initialize the token to,
+  /// and that `firebaseMessaging.getAPNSToken` will return.
   ///
-  /// After `firebaseMessaging.getToken` has been called once, this has no effect.
-  set firebaseMessagingInitialToken(String value) {
+  /// After `firebaseMessaging.getToken` has been called once,
+  /// this has no effect on it.
+  set initialPushToken(String value) {
     (_firebaseMessaging ??= FakeFirebaseMessaging())._initialToken = value;
   }
 
@@ -783,7 +785,7 @@ class FakeFirebaseMessaging extends Fake implements FirebaseMessaging {
       assert(_initialToken != null,
         'Tests that call [NotificationService.start], or otherwise cause'
         ' a call to `ZulipBinding.instance.firebaseMessaging.getToken`,'
-        ' must set `testBinding.firebaseMessagingInitialToken` first.');
+        ' must set `testBinding.initialPushToken` first.');
 
       // This causes [onTokenRefresh] to fire, just like the real [getToken]
       // does when no token exists (e.g., on first run after install).
@@ -802,7 +804,7 @@ class FakeFirebaseMessaging extends Fake implements FirebaseMessaging {
       case TargetPlatform.macOS:
         // In principle the APNs token is unrelated to any FCM token.
         // But for tests it's convenient to have just one version of
-        // [TestBinding.firebaseMessagingInitialToken].
+        // [TestBinding.initialPushToken].
         return _initialToken;
 
       case TargetPlatform.android:
