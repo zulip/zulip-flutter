@@ -525,6 +525,10 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
   String get successChannelLinkCopied => 'Link al canale copiato';
 
   @override
+  String get composeBoxBannerLabelDeletedDmRecipient =>
+      'You cannot send messages to deleted users.';
+
+  @override
   String get composeBoxBannerLabelDeactivatedDmRecipient =>
       'Non è possibile inviare messaggi agli utenti disattivati.';
 
@@ -1454,6 +1458,9 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
 
   @override
   String get mutedUser => 'Utente silenziato';
+
+  @override
+  String get deletedUser => 'Deleted user';
 
   @override
   String get scrollToBottomTooltip => 'Scorri fino in fondo';
