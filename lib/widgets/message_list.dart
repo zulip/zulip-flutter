@@ -26,6 +26,7 @@ import 'content.dart';
 import 'emoji_reaction.dart';
 import 'icons.dart';
 import 'input.dart';
+import 'locale_timestamp.dart';
 import 'page.dart';
 import 'profile.dart';
 import 'scrolling.dart';
@@ -2266,32 +2267,31 @@ enum MessageTimestampStyle {
     }
   }
 
-  // Since https://github.com/flutter/flutter/commit/3ea161909,
-  // DateFormat with 'j'-prefix pattern (used by locale default patterns below)
-  // emits U+202F (NARROW NO-BREAK SPACE) character as a separator between time
-  // and its period (AM/PM), instead of the space character.
-  // So, do the same for other 12-hour formats here.
-  static final _timeFormat12 =                       DateFormat('h:mm\u{202F}aa');
-  static final _timeFormat24 =                       DateFormat('Hm');
-  static final _timeFormatLocaleDefault =            DateFormat('jm');
-  static final _timeFormat12WithSeconds =            DateFormat('h:mm:ss\u{202F}aa');
-  static final _timeFormat24WithSeconds =            DateFormat('Hms');
-  static final _timeFormatLocaleDefaultWithSeconds = DateFormat('jms');
+  static final _timeFormat12 =            DateFormat('h:mm\u{202F}aa');
+  static final _timeFormat24 =            DateFormat('Hm');
+  static final _timeFormat12WithSeconds = DateFormat('h:mm:ss\u{202F}aa');
+  static final _timeFormat24WithSeconds = DateFormat('Hms');
 
-  static DateFormat _resolveTimeFormat(TwentyFourHourTimeMode mode) => switch (mode) {
-    TwentyFourHourTimeMode.twelveHour => _timeFormat12,
-    TwentyFourHourTimeMode.twentyFourHour => _timeFormat24,
-    TwentyFourHourTimeMode.localeDefault => _timeFormatLocaleDefault,
-  };
+  String _formatWithTime(DateTime dateTime, ZulipLocalizations zulipLocalizations,
+      TwentyFourHourTimeMode mode) {
+    final includeSeconds = this == lightbox;
+    if (mode == TwentyFourHourTimeMode.localeDefault) {
+      final time = formatLocaleTime(dateTime, zulipLocalizations.localeName,
+        includeSeconds: includeSeconds);
+      return this == timeOnly ? time : '${DateFormat.yMMMd().format(dateTime)} $time';
+    }
 
-  static DateFormat _resolveTimeFormatWithSeconds(TwentyFourHourTimeMode mode) => switch (mode) {
-    TwentyFourHourTimeMode.twelveHour => _timeFormat12WithSeconds,
-    TwentyFourHourTimeMode.twentyFourHour => _timeFormat24WithSeconds,
-    TwentyFourHourTimeMode.localeDefault => _timeFormatLocaleDefaultWithSeconds,
-  };
+    final twelveHour = mode == TwentyFourHourTimeMode.twelveHour;
+    final timeFormat = includeSeconds
+      ? (twelveHour ? _timeFormat12WithSeconds : _timeFormat24WithSeconds)
+      : (twelveHour ? _timeFormat12 : _timeFormat24);
+    return this == timeOnly
+      ? timeFormat.format(dateTime)
+      : DateFormat.yMMMd().addPattern(timeFormat.pattern).format(dateTime);
+  }
 
   /// Format a [Message.timestamp] for this mode.
-  // TODO(i18n): locale-specific formatting (see #45 for a plan with ffi)
+  // TODO(i18n): localize date formatting (see #45 for a plan with ffi)
   String? format(
     int messageTimestamp, {
     required DateTime now,
@@ -2306,17 +2306,9 @@ enum MessageTimestampStyle {
         return _formatDateOnlyRelative(asDateTime,
           now: now, zulipLocalizations: zulipLocalizations);
       case timeOnly:
-        return _resolveTimeFormat(twentyFourHourTimeMode).format(asDateTime);
       case lightbox:
-        return DateFormat
-          .yMMMd()
-          .addPattern(_resolveTimeFormatWithSeconds(twentyFourHourTimeMode).pattern)
-          .format(asDateTime);
       case full:
-        return DateFormat
-          .yMMMd()
-          .addPattern(_resolveTimeFormat(twentyFourHourTimeMode).pattern)
-          .format(asDateTime);
+        return _formatWithTime(asDateTime, zulipLocalizations, twentyFourHourTimeMode);
     }
   }
 }

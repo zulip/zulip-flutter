@@ -1629,12 +1629,15 @@ void main() {
       check(find.textContaining(renderedTextRegexpTwentyFourHour)).findsOne();
     });
 
-    testWidgets('TwentyFourHourTimeMode.localeDefault', (tester) async {
+    testWidgets('locale default follows regional hour cycle', (tester) async {
+      tester.platformDispatcher.localesTestValue = [const Locale('en', 'US')];
+      addTearDown(tester.platformDispatcher.clearLocalesTestValue);
       await prepare(tester, TwentyFourHourTimeMode.localeDefault);
-      // This expectation holds as long as we're always formatting in en_US,
-      // the default locale, which uses the twelve-hour format.
-      // TODO(#1727) follow the actual locale; test with different locales
       check(find.textContaining(renderedTextRegexpTwelveHour)).findsOne();
+
+      tester.platformDispatcher.localesTestValue = [const Locale('en', 'GB')];
+      await tester.pumpAndSettle();
+      check(find.textContaining(renderedTextRegexpTwentyFourHour)).findsOne();
     });
 
     testWidgets('is italic in italic span', (tester) async {

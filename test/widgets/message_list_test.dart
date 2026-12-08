@@ -18,6 +18,7 @@ import 'package:zulip/api/model/narrow.dart';
 import 'package:zulip/api/route/channels.dart';
 import 'package:zulip/api/route/messages.dart';
 import 'package:zulip/basic.dart';
+import 'package:zulip/generated/l10n/zulip_localizations_en.dart';
 import 'package:zulip/model/actions.dart';
 import 'package:zulip/model/localizations.dart';
 import 'package:zulip/model/message.dart';
@@ -2280,9 +2281,6 @@ void main() {
           final expected = switch (mode) {
             TwentyFourHourTimeMode.twelveHour => expectedTwelveHour,
             TwentyFourHourTimeMode.twentyFourHour => expectedTwentyFourHour,
-            // This expectation will hold as long as we're always using the
-            // default locale, en_US, which uses the twelve-hour format.
-            // TODO(#1727) test with other locales
             TwentyFourHourTimeMode.localeDefault => expectedTwelveHour,
           };
 
@@ -2339,6 +2337,21 @@ void main() {
               'Jan 10, 2023 12:00')]);
       }
     }
+
+    test('locale default follows regional hour cycle', () {
+      final dateTime = DateTime(2023, 1, 10, 17, 9, 42);
+      final timestamp = dateTime.millisecondsSinceEpoch ~/ 1000;
+      for (final (style, expected) in [
+        (MessageTimestampStyle.timeOnly, '17:09'),
+        (MessageTimestampStyle.full, 'Jan 10, 2023 17:09'),
+        (MessageTimestampStyle.lightbox, 'Jan 10, 2023 17:09:42'),
+      ]) {
+        check(style.format(timestamp,
+          now: dateTime,
+          twentyFourHourTimeMode: TwentyFourHourTimeMode.localeDefault,
+          zulipLocalizations: ZulipLocalizationsEnGb())).equals(expected);
+      }
+    });
   });
 
   group('MessageWithPossibleSender', () {
