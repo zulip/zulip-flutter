@@ -1189,7 +1189,11 @@ abstract class MessageBase<T extends Conversation> {
 ///
 /// https://zulip.com/api/get-messages#response
 sealed class Message<T extends Conversation> extends MessageBase<T> {
-  // final String? avatarUrl; // Use [User.avatarUrl] instead; will live-update
+  /// The sender's avatar URL at the time the message was sent.
+  ///
+  /// Prefer [User.avatarUrl] when the sender is in [UserStore],
+  /// as that live-updates; use this as a fallback for unknown senders.
+  final String? avatarUrl;
   final String client;
   String content;
   final String contentType;
@@ -1258,6 +1262,7 @@ sealed class Message<T extends Conversation> extends MessageBase<T> {
   }
 
   Message({
+    required this.avatarUrl,
     required this.client,
     required this.content,
     required this.contentType,
@@ -1362,6 +1367,7 @@ class StreamMessage extends Message<StreamConversation> {
   }
 
   StreamMessage({
+    required super.avatarUrl,
     required super.client,
     required super.content,
     required super.contentType,
@@ -1423,6 +1429,7 @@ class DmMessage extends Message<DmConversation> {
   }
 
   DmMessage({
+    required super.avatarUrl,
     required super.client,
     required super.content,
     required super.contentType,

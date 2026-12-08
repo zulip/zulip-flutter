@@ -2358,12 +2358,23 @@ void main() {
     });
 
     testWidgets('unknown user', (tester) async {
-      final user = eg.user(fullName: 'Some User');
+      addTearDown(testBinding.reset);
+      prepareBoringImageHttpClient();
+
+      final user = eg.user(fullName: 'Some User', avatarUrl: '/fallback-avatar.png');
       await setupMessageListPage(tester, messages: [eg.streamMessage(sender: user)]);
       check(store.getUser(user.userId)).isNull();
 
-      // The sender row should fall back to the name in the message.
+      // The sender row should fall back to the name and avatar URL in the message.
       check(find.widgetWithText(MessageWithPossibleSender, 'Some User')).findsOne();
+      final avatarImage = tester.widgetList<RealmContentNetworkImage>(
+        find.descendant(
+          of: find.byType(MessageWithPossibleSender),
+          matching: find.byType(RealmContentNetworkImage))).firstOrNull;
+      check(avatarImage).isNotNull()
+        .src.equals(eg.selfAccount.realmUrl.resolve('/fallback-avatar.png'));
+
+      debugNetworkImageHttpClientProvider = null;
     });
 
     testWidgets('Updates avatar on RealmUserUpdateEvent', (tester) async {

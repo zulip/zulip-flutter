@@ -142,5 +142,87 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
+    testWidgets('unknown user with fallbackAvatarUrl uses fallback', (tester) async {
+      addTearDown(testBinding.reset);
+      await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot());
+      store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
+
+      const unknownUserId = 9999;
+      check(store.getUser(unknownUserId)).isNull();
+
+      prepareBoringImageHttpClient();
+      await tester.pumpWidget(
+        TestZulipApp(accountId: eg.selfAccount.id,
+          child: AvatarImage(
+            userId: unknownUserId,
+            size: 30,
+            fallbackAvatarUrl: '/fallback-avatar.png')));
+      await tester.pump();
+      await tester.pump();
+
+      final widgets = tester.widgetList<RealmContentNetworkImage>(
+        find.byType(RealmContentNetworkImage));
+      check(widgets.firstOrNull?.src)
+        .equals(store.tryResolveUrl('/fallback-avatar.png')!);
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('unknown user without fallbackAvatarUrl shows placeholder', (tester) async {
+      addTearDown(testBinding.reset);
+      await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot());
+      store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
+
+      const unknownUserId = 9999;
+      check(store.getUser(unknownUserId)).isNull();
+
+      await tester.pumpWidget(
+        TestZulipApp(accountId: eg.selfAccount.id,
+          child: AvatarImage(userId: unknownUserId, size: 30)));
+      await tester.pump();
+      check(findPlaceholder).findsOne();
+    });
+
+    testWidgets('known user prefers user.avatarUrl over fallbackAvatarUrl', (tester) async {
+      addTearDown(testBinding.reset);
+      await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot());
+      store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
+      user = eg.user(avatarUrl: '/user-avatar.png');
+      await store.addUser(user);
+
+      prepareBoringImageHttpClient();
+      await tester.pumpWidget(
+        TestZulipApp(accountId: eg.selfAccount.id,
+          child: AvatarImage(
+            userId: user.userId,
+            size: 30,
+            fallbackAvatarUrl: '/fallback-avatar.png')));
+      await tester.pump();
+      await tester.pump();
+
+      final widgets = tester.widgetList<RealmContentNetworkImage>(
+        find.byType(RealmContentNetworkImage));
+      check(widgets.firstOrNull?.src)
+        .equals(store.tryResolveUrl('/user-avatar.png')!);
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('muted unknown user with fallbackAvatarUrl shows placeholder', (tester) async {
+      addTearDown(testBinding.reset);
+      await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot());
+      store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
+
+      const unknownUserId = 9999;
+      await store.setMutedUsers([unknownUserId]);
+
+      await tester.pumpWidget(
+        TestZulipApp(accountId: eg.selfAccount.id,
+          child: AvatarImage(
+            userId: unknownUserId,
+            size: 30,
+            fallbackAvatarUrl: '/fallback-avatar.png')));
+      await tester.pump();
+      check(findPlaceholder).findsOne();
+    });
+
   });
 }
