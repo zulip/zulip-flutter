@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:checks/checks.dart';
@@ -15,6 +16,7 @@ import 'package:zulip/api/model/model.dart';
 import 'package:zulip/api/route/messages.dart';
 import 'package:zulip/model/localizations.dart';
 import 'package:zulip/model/narrow.dart';
+import 'package:zulip/model/settings.dart';
 import 'package:zulip/model/store.dart';
 import 'package:zulip/widgets/app.dart';
 import 'package:zulip/widgets/image.dart';
@@ -376,6 +378,29 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
+    // Black crossed lines on a transparent background.
+    final transparentImage = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABO0lEQVR4nOWXSQ6DQBAD5/+fJsrBUULYpxe7uyQu'
+      'nKosAcMYYyxfVxd+mpf1jeL89a5vVB5ht7XDCKeNlUe43FZxhNtNlUZ43FJhhOkG5RHM3BVHMHdWGsHNVWEEd0fm'
+      'EcLcGEcId2IaIc2FYYR0h0yB9PhMEZp4EClEFw8ixGjjgacgfTzwEJWJB5bCcvHAQlw2HswEyMeDJyFl4sGdoHLx'
+      '4EpY2XhwFFg+HmyFtokHreNB6/g3rQdo/Qi0fgm2/gy2Pgi1Pgq3/hmaCZEfwSJAdgRLcbkRPIRlRvAUpR8hQpB2'
+      'hEgxuhEyhGhGyBRJHyFdINOBIT7NhSkehDkxxgN3N+Z44OaoEA/MXZXigZmzYjyYdleOB48bKsSD2y2V4sHlporx'
+      '4LStcjzYbewQDzZbu8SDwwG68Gl+Ad3cZbdC74d9AAAAAElFTkSuQmCC');
+
+    for (final theme in [ThemeSetting.light, ThemeSetting.dark]) {
+      testWidgets('neutral background behind transparent images in $theme', (tester) async {
+        prepareBoringImageHttpClient().request.response.content = transparentImage;
+        addTearDown(() => debugNetworkImageHttpClientProvider = null);
+        await testBinding.globalStore.settings.setThemeSetting(theme);
+        await setupPage(tester, thumbnailUrl: null);
+
+        final scaffold = tester.widget<Scaffold>(find.ancestor(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Scaffold)).first);
+        check(scaffold.backgroundColor).equals(Colors.grey.shade400);
+      });
+    }
+
     testWidgets('image can zoom up to 10x', (tester) async {
       prepareBoringImageHttpClient();
       await setupPage(tester, thumbnailUrl: null);
@@ -567,6 +592,15 @@ void main() {
       await tester.pump(); // per-account store
       await tester.pump(); // video controller initialization
     }
+
+    testWidgets('video background remains black', (tester) async {
+      await setupPage(tester, videoSrc: Uri.parse(kTestVideoUrl));
+
+      final scaffold = tester.widget<Scaffold>(find.ancestor(
+        of: find.byType(VideoPlayer),
+        matching: find.byType(Scaffold)).first);
+      check(scaffold.backgroundColor).equals(Colors.black);
+    });
 
     testWidgets('shows a VideoPlayer, and video is playing', (tester) async {
       await setupPage(tester, videoSrc: Uri.parse(kTestVideoUrl));
