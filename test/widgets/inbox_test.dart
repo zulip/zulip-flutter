@@ -279,6 +279,101 @@ void main() {
     });
 
     group('folder headers', () {
+      Finder folderHeader(String name) => find.widgetWithText(
+        InboxFolderHeaderItem, name.toUpperCase());
+
+      testWidgets('collapse and expand one folder independently', (tester) async {
+        final engineering = eg.channelFolder(name: 'Engineering');
+        final marketing = eg.channelFolder(name: 'Marketing');
+        final first = eg.stream(folderId: engineering.id);
+        final second = eg.stream(folderId: marketing.id);
+        await setupPage(tester,
+          streams: [first, second],
+          subscriptions: [eg.subscription(first), eg.subscription(second)],
+          channelFolders: [engineering, marketing],
+          unreadMessages: [
+            eg.streamMessage(stream: first, topic: 'Backend'),
+            eg.streamMessage(stream: second, topic: 'Launch'),
+          ]);
+
+        await tester.tap(folderHeader('Engineering'));
+        await tester.pump();
+        check(find.text('Backend')).findsNothing();
+        check(find.text('Launch')).findsOne();
+        check(folderHeader('Engineering')).findsOne();
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).collapsed).isTrue();
+
+        await tester.tap(folderHeader('Engineering'));
+        await tester.pump();
+        check(find.text('Backend')).findsOne();
+        check(find.text('Launch')).findsOne();
+      });
+
+      for (final pinToTop in [false, true]) {
+        testWidgets('pseudo-folder collapses with folders disabled; pinned: $pinToTop', (tester) async {
+          final channel = eg.stream();
+          final label = pinToTop ? 'Pinned channels' : 'Other channels';
+          await setupPage(tester,
+            streams: [channel],
+            subscriptions: [eg.subscription(channel, pinToTop: pinToTop)],
+            webInboxShowChannelFolders: false,
+            unreadMessages: [eg.streamMessage(stream: channel, topic: 'Discussion')]);
+
+          await tester.tap(folderHeader(label));
+          await tester.pump();
+          check(find.text('Discussion')).findsNothing();
+          check(find.descendant(of: folderHeader(label),
+            matching: find.widgetWithText(CounterBadge, '1'))).findsOne();
+          await tester.tap(folderHeader(label));
+          await tester.pump();
+          check(find.text('Discussion')).findsOne();
+        });
+      }
+
+      testWidgets('collapsed folder counts visible unreads and mentions live', (tester) async {
+        final folder = eg.channelFolder(name: 'Engineering');
+        final first = eg.stream(folderId: folder.id);
+        final second = eg.stream(folderId: folder.id);
+        await setupPage(tester,
+          streams: [first, second],
+          subscriptions: [eg.subscription(first), eg.subscription(second)],
+          channelFolders: [folder],
+          unreadMessages: [
+            eg.streamMessage(stream: first, topic: 'Backend'),
+            eg.streamMessage(stream: second, topic: 'Frontend', flags: [MessageFlag.mentioned]),
+          ]);
+        check(find.descendant(of: folderHeader('Engineering'),
+          matching: find.byType(CounterBadge))).findsNothing();
+        await tester.tap(folderHeader('Engineering'));
+        await tester.pump();
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).count).equals(2);
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).hasMention).isTrue();
+        check(find.descendant(of: folderHeader('Engineering'),
+          matching: find.byIcon(ZulipIcons.at_sign))).findsOne();
+        check(find.descendant(of: folderHeader('Engineering'),
+          matching: find.widgetWithText(CounterBadge, '2'))).findsOne();
+
+        await store.addMessage(eg.streamMessage(stream: first, topic: 'Backend'));
+        await tester.pump();
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).count).equals(3);
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).collapsed).isTrue();
+
+        await store.setUserTopic(second, 'Frontend', UserTopicVisibilityPolicy.muted);
+        await tester.pump();
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).count).equals(2);
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).hasMention).isFalse();
+        check(find.descendant(of: folderHeader('Engineering'),
+          matching: find.byIcon(ZulipIcons.at_sign))).findsNothing();
+
+        await store.setUserTopic(first, 'Backend', UserTopicVisibilityPolicy.muted);
+        await tester.pump();
+        check(folderHeader('Engineering')).findsNothing();
+        await store.setUserTopic(first, 'Backend', UserTopicVisibilityPolicy.unmuted);
+        await tester.pump();
+        check(tester.widget<InboxFolderHeaderItem>(folderHeader('Engineering')).collapsed).isFalse();
+        check(find.text('Backend')).findsOne();
+      });
+
       testWidgets('DMs header', (tester) async {
         await setupPage(tester,
           users: [eg.selfUser, eg.otherUser],
