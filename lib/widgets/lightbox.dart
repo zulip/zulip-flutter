@@ -121,6 +121,7 @@ class _LightboxPageLayout extends StatefulWidget {
     required this.message,
     required this.buildAppBarBottom,
     required this.buildBottomAppBar,
+    required this.backgroundColor,
     required this.child,
   });
 
@@ -132,6 +133,7 @@ class _LightboxPageLayout extends StatefulWidget {
 
   final Widget? Function(
     BuildContext context, Color color, double elevation) buildBottomAppBar;
+  final Color backgroundColor;
   final Widget child;
 
   @override
@@ -236,7 +238,7 @@ class _LightboxPageLayoutState extends State<_LightboxPageLayout> {
       data: themeData.copyWith(
         iconTheme: themeData.iconTheme.copyWith(color: appBarForegroundColor)),
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: widget.backgroundColor,
         extendBody: true, // For the BottomAppBar
         extendBodyBehindAppBar: true, // For the AppBar
         appBar: appBar,
@@ -347,6 +349,7 @@ class _ImageLightboxPageState extends State<ImageLightboxPage> {
   @override
   Widget build(BuildContext context) {
     return _LightboxPageLayout(
+      backgroundColor: Colors.grey.shade400,
       routeEntranceAnimation: widget.routeEntranceAnimation,
       message: widget.message,
       buildAppBarBottom: _buildAppBarBottom,
@@ -606,6 +609,7 @@ class _VideoLightboxPageState extends State<VideoLightboxPage> with PerAccountSt
   @override
   Widget build(BuildContext context) {
     return _LightboxPageLayout(
+      backgroundColor: Colors.black,
       routeEntranceAnimation: widget.routeEntranceAnimation,
       message: widget.message,
       buildAppBarBottom: (context) => null,
