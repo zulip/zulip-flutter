@@ -51,6 +51,7 @@ class _InboxPageState extends State<InboxPageBody> with PerAccountStoreAwareStat
 
   Set<int> get collapsedStreamIds => _collapsedStreamIds;
   final Set<int> _collapsedStreamIds = {};
+  final Set<UiChannelFolder> _collapsedFolders = {};
   @override
   void collapseStream(int streamId) {
     setState(() {
@@ -180,10 +181,23 @@ class _InboxPageState extends State<InboxPageBody> with PerAccountStoreAwareStat
     final sortedFolders = channelSectionsByFolder.keys.toList()
       ..sort(store.compareUiChannelFolders);
 
+    _collapsedFolders.removeWhere((folder) => !channelSectionsByFolder.containsKey(folder));
     for (final folder in sortedFolders) {
-      items.add(_InboxListItemFolderHeader(
-        label: folder.name(store: store, zulipLocalizations: zulipLocalizations)));
       final channelSections = channelSectionsByFolder[folder]!;
+      final collapsed = _collapsedFolders.contains(folder);
+      items.add(_InboxListItemFolderHeader(
+        label: folder.name(store: store, zulipLocalizations: zulipLocalizations),
+        collapsed: collapsed,
+        count: channelSections.fold(0, (count, section) => count + section.count),
+        hasMention: channelSections.any((section) => section.hasMention),
+        onToggle: () => setState(() {
+          if (collapsed) {
+            _collapsedFolders.remove(folder);
+          } else {
+            _collapsedFolders.add(folder);
+          }
+        })));
+      if (collapsed) continue;
       channelSections.sort((a, b) {
         final subA = subscriptions[a.streamId]!;
         final subB = subscriptions[b.streamId]!;
@@ -206,7 +220,9 @@ class _InboxPageState extends State<InboxPageBody> with PerAccountStoreAwareStat
           final item = items[index];
           switch (item) {
             case _InboxListItemFolderHeader():
-              return InboxFolderHeaderItem(label: item.label, isFirst: index == 0);
+              return InboxFolderHeaderItem(label: item.label, isFirst: index == 0,
+                collapsed: item.collapsed, count: item.count,
+                hasMention: item.hasMention, onToggle: item.onToggle);
             case _InboxListItemDmConversation(:final narrow, :final count, :final hasMention):
               return InboxDmItem(narrow: narrow, count: count, hasMention: hasMention);
             case _InboxListItemChannelSection(:var streamId):
@@ -222,12 +238,21 @@ sealed class _InboxListItem {
 }
 
 class _InboxListItemFolderHeader extends _InboxListItem {
-  const _InboxListItemFolderHeader({required this.label});
+  const _InboxListItemFolderHeader({
+    required this.label,
+    this.collapsed = false,
+    this.count = 0,
+    this.hasMention = false,
+    this.onToggle,
+  });
 
   /// The label for this folder, not yet uppercased.
   final String label;
 
-  // TODO count, hasMention
+  final bool collapsed;
+  final int count;
+  final bool hasMention;
+  final VoidCallback? onToggle;
 }
 
 class _InboxListItemDmConversation extends _InboxListItem {
@@ -277,6 +302,10 @@ class InboxFolderHeaderItem extends StatelessWidget {
     super.key,
     required this.label,
     this.isFirst = false,
+    this.collapsed = false,
+    this.count = 0,
+    this.hasMention = false,
+    this.onToggle,
   });
 
   /// The label for this folder header, not yet uppercased.
@@ -286,13 +315,15 @@ class InboxFolderHeaderItem extends StatelessWidget {
 
   /// Whether this is the first folder section.
   final bool isFirst;
+  final bool collapsed;
+  final int count;
+  final bool hasMention;
+  final VoidCallback? onToggle;
 
   @override
   Widget build(BuildContext context) {
     final designVariables = DesignVariables.of(context);
 
-    // TODO(#2259) actually show the trailing markers;
-    //   we use this just to anticipate doing that.
     const fontSize = InboxRowTrailingMarkers.fontSize;
 
     final double topPadding = 10 + (isFirst ? 0 : 8);
@@ -314,9 +345,23 @@ class InboxFolderHeaderItem extends StatelessWidget {
                 letterSpacing: proportionalLetterSpacing(context, 0.02, baseFontSize: fontSize),
               ).merge(weightVariableTextStyle(context, wght: 700)),
               label.toUpperCase())),
+          if (onToggle != null)
+            Icon(size: 20, color: designVariables.folderText,
+              collapsed ? ZulipIcons.chevron_right : ZulipIcons.chevron_down),
+          if (collapsed)
+            InboxRowTrailingMarkers(
+              hasMention: hasMention,
+              unreadCountBadge: CounterBadge(kind: CounterBadgeKind.unread,
+                count: count, channelIdForBackground: null)),
         ])));
 
+    if (onToggle != null) {
+      result = Material(color: designVariables.background,
+        child: InkWell(onTap: onToggle, child: result));
+    }
     return Semantics(container: true,
+      button: onToggle != null,
+      expanded: onToggle == null ? null : !collapsed,
       child: result);
   }
 }
