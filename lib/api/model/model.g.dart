@@ -41,6 +41,7 @@ CustomProfileField _$CustomProfileFieldFromJson(Map<String, dynamic> json) =>
       hint: json['hint'] as String,
       fieldData: json['field_data'] as String,
       displayInProfileSummary: json['display_in_profile_summary'] as bool?,
+      useForUserMatching: json['use_for_user_matching'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$CustomProfileFieldToJson(CustomProfileField instance) =>
@@ -52,6 +53,7 @@ Map<String, dynamic> _$CustomProfileFieldToJson(CustomProfileField instance) =>
       'hint': instance.hint,
       'field_data': instance.fieldData,
       'display_in_profile_summary': instance.displayInProfileSummary,
+      'use_for_user_matching': instance.useForUserMatching,
     };
 
 const _$CustomProfileFieldTypeEnumMap = {

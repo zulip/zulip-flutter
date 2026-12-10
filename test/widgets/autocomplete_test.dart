@@ -338,6 +338,31 @@ void main() {
         debugNetworkImageHttpClientProvider = null;
       });
 
+      for (final email in [null, 'person@example.com', 'github-alice@example.com']) {
+        testWidgets('show matching profile field with email $email', (tester) async {
+          final user = eg.user(fullName: 'Alice Anderson', deliveryEmail: email, avatarUrl: 'alice.png',
+            profileData: {1: ProfileFieldUserData(value: 'github-alice', renderedValue: null)});
+          final input = await setupToComposeInput(tester, users: [user]);
+          await store.handleEvent(CustomProfileFieldsEvent(id: 1, fields: [
+            eg.customProfileField(1, CustomProfileFieldType.externalAccount, useForUserMatching: true),
+          ]));
+          // TODO(#226): Remove this extra edit when this bug is fixed.
+          await tester.enterText(input, 'hello @githu');
+          await tester.enterText(input, 'hello @github');
+          await tester.pumpAndSettle();
+          check(find.text(user.fullName)).findsOne();
+          check(find.text(email?.startsWith('github') == true
+            ? '$email · github-alice' : 'github-alice')).findsOne();
+          if (email != null) check(find.text(email)).findsNothing();
+
+          await tester.tap(find.text(user.fullName));
+          await tester.pumpAndSettle();
+          check(tester.widget<TextField>(input).controller!.text)
+            .equals('hello @**Alice Anderson** ');
+          debugNetworkImageHttpClientProvider = null;
+        });
+      }
+
       testWidgets('show sublabel for wildcard mention items', (tester) async {
         final composeInputFinder = await setupToComposeInput(tester,
           narrow: const ChannelNarrow(1));
