@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/model/model.dart';
@@ -166,6 +167,25 @@ List<String> get defaultFontFamilyFallback => [
 
 String get emojiFontFamily {
   return _useAppleEmoji ? 'Apple Color Emoji' : 'Noto Color Emoji';
+}
+
+/// Registers the Noto Color Emoji font, on platforms that use it.
+///
+/// This font is several MB, and Apple platforms can't use it
+/// (see [_useAppleEmoji]),
+/// so pubspec.yaml lists it as an asset for the other platforms only.
+/// It can't go in the `fonts` section there,
+/// because that section doesn't support per-platform entries.
+/// So this registers it at runtime instead.
+///
+/// In text that might contain non-emoji glyphs, this font should
+/// always come after a non-emoji font in the chain of font-family fallbacks.
+/// Letting it handle e.g. space characters will make text look weird.
+Future<void> loadEmojiFont() async {
+  if (_useAppleEmoji) return;
+  final fontLoader = FontLoader('Noto Color Emoji')
+    ..addFont(rootBundle.load('assets/Noto_Color_Emoji/Noto-COLRv1.ttf'));
+  await fontLoader.load();
 }
 
 /// Whether to use the Apple Color Emoji font for showing emoji.

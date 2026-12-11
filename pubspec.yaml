@@ -138,6 +138,12 @@ flutter:
   assets:
     - assets/KaTeX/LICENSE
     - assets/Noto_Color_Emoji/LICENSE
+    # Google's emoji font. (Web uses these emoji for the "Google" emojiset.)
+    # Registered at startup by `loadEmojiFont`;
+    # see there for why it's here and not under `fonts` below.
+    # Keep `platforms` in sync with `_useAppleEmoji`.
+    - path: assets/Noto_Color_Emoji/Noto-COLRv1.ttf
+      platforms: [android, linux, windows]
     - assets/Pygments/AUTHORS.txt
     - assets/Pygments/LICENSE.txt
     - assets/Source_Code_Pro/LICENSE.md
@@ -211,22 +217,6 @@ flutter:
     - family: KaTeX_Typewriter
       fonts:
         - asset: assets/KaTeX/KaTeX_Typewriter-Regular.ttf
-
-    # Google's emoji font. (Web uses these emoji for the "Google" emojiset.)
-    #
-    # This should not be used on iOS.
-    # iOS doesn't support any of the formats this font is available in,
-    # and if we use it on iOS (whether as a primary font or a fallback)
-    # we'll get blank spaces where we could have had Apple-style emojis.
-    #
-    # Also, in text that might contain non-emoji glyphs, this should
-    # always come after a non-emoji font in the chain of font-family
-    # fallbacks. Letting this font handle e.g. space characters will
-    # make text look weird.
-    # TODO don't bundle this on iOS; it wastes several MB because it's unused.
-    - family: Noto Color Emoji
-      fonts:
-        - asset: assets/Noto_Color_Emoji/Noto-COLRv1.ttf
 
     - family: Source Code Pro
       fonts:
