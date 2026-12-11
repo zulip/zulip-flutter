@@ -24,6 +24,7 @@ import 'package:zulip/model/typing_status.dart';
 import 'package:zulip/widgets/action_sheet.dart';
 import 'package:zulip/widgets/app_bar.dart';
 import 'package:zulip/widgets/button.dart';
+import 'package:zulip/widgets/channel_members.dart';
 import 'package:zulip/widgets/compose_box.dart';
 import 'package:zulip/widgets/content.dart';
 import 'package:zulip/widgets/emoji_reaction.dart';
@@ -307,6 +308,24 @@ void main() {
     void checkNoButton(String label) {
       check(findButtonForLabel(label)).findsNothing();
     }
+
+    testWidgets('offer channel member list', (tester) async {
+      // Regression test for https://github.com/zulip/zulip-flutter/issues/1910.
+      await prepare();
+      await showFromInbox(tester);
+      checkButton('View members');
+    });
+
+    testWidgets('open channel members from the action sheet', (tester) async {
+      await prepare();
+      await showFromInbox(tester);
+      connection.prepare(json: {'subscribers': [eg.otherUser.userId]});
+      await tester.tap(findButtonForLabel('View members'));
+      await tester.pumpAndSettle();
+      check(find.byType(ChannelMembersPage)).findsOne();
+      check(tester.widget<ChannelMembersPage>(find.byType(ChannelMembersPage)).channelId)
+        .equals(someChannel.streamId);
+    });
 
     group('showChannelActionSheet', () {
       void checkButtons() {

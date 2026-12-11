@@ -37,6 +37,7 @@ import 'recent_dm_conversations.dart';
 import 'recent_senders.dart';
 import 'server_support.dart';
 import 'channel.dart';
+import 'channel_members.dart';
 import 'saved_snippet.dart';
 import 'settings.dart';
 import 'topics.dart';
@@ -724,6 +725,7 @@ class PerAccountStore extends PerAccountStoreBase with
         initial: initialSnapshot.presences),
       channels: channels,
       topics: Topics(core: core),
+      channelMembers: ChannelMembers(core: core),
       messages: MessageStoreImpl(channels: channels,
         initialStarredMessages: initialSnapshot.starredMessages),
       unreads: Unreads(core: core, channelStore: channels,
@@ -748,6 +750,7 @@ class PerAccountStore extends PerAccountStoreBase with
     required this.presence,
     required this._channels,
     required this.topics,
+    required this.channelMembers,
     required this._messages,
     required this.unreads,
     required this.recentDmConversationsView,
@@ -837,6 +840,8 @@ class PerAccountStore extends PerAccountStoreBase with
 
   final Topics topics;
 
+  final ChannelMembers channelMembers;
+
   //|//////////////////////////////
   // Messages, and summaries of messages.
 
@@ -900,6 +905,7 @@ class PerAccountStore extends PerAccountStoreBase with
     unreads.dispose();
     _messages.dispose();
     presence.dispose();
+    channelMembers.dispose();
     typingStatus.dispose();
     typingNotifier.dispose();
     pushDevices.dispose();
@@ -1012,6 +1018,7 @@ class PerAccountStore extends PerAccountStoreBase with
         if (event is SubscriptionUpdateEvent) {
           _messages.handleSubscriptionUpdateEvent(event);
         }
+        channelMembers.handleSubscriptionEvent(event);
         // Update _channels last, so other handlers can compare to the old value.
         _channels.handleSubscriptionEvent(event);
         notifyListeners();

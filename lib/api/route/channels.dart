@@ -4,6 +4,25 @@ import '../core.dart';
 import '../model/model.dart';
 part 'channels.g.dart';
 
+/// https://zulip.com/api/get-subscribers
+Future<GetSubscribersResult> getSubscribers(ApiConnection connection, {
+  required int channelId,
+}) {
+  return connection.get('getSubscribers', GetSubscribersResult.fromJson,
+    'streams/$channelId/members', {});
+}
+
+@JsonSerializable(fieldRename: FieldRename.snake)
+class GetSubscribersResult {
+  GetSubscribersResult({required this.subscribers});
+
+  final List<int> subscribers;
+
+  factory GetSubscribersResult.fromJson(Map<String, dynamic> json) => _$GetSubscribersResultFromJson(json);
+
+  Map<String, dynamic> toJson() => _$GetSubscribersResultToJson(this);
+}
+
 /// https://zulip.com/api/subscribe
 ///
 /// [subscriptions] is a list of channel names.

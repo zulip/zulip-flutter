@@ -85,6 +85,46 @@ class ZulipLocalizationsJa extends ZulipLocalizations {
       '画像をアップロードするには、[設定] でZulipに追加の権限を付与してください。';
 
   @override
+  String get actionSheetOptionViewMembers => 'View members';
+
+  @override
+  String channelMembersPageTitle(String channelName) {
+    return 'Members of $channelName';
+  }
+
+  @override
+  String get channelMembersSearchHint => 'Search members';
+
+  @override
+  String channelMembersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get channelMembersEmpty => 'This channel has no members.';
+
+  @override
+  String get channelMembersNoMatches => 'No matching members.';
+
+  @override
+  String get channelMembersLoadError => 'Could not load channel members.';
+
+  @override
+  String get channelMembersRetry => 'Try again';
+
+  @override
+  String get channelMembersRefresh => 'Refresh members';
+
+  @override
+  String get channelMembersUnavailable => 'This channel is not available.';
+
+  @override
   String get actionSheetOptionSubscribe => 'チャンネルに参加';
 
   @override
