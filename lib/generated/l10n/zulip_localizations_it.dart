@@ -533,6 +533,22 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
       'Non puoi mandare messaggi a utenti sconosciuti.';
 
   @override
+  String twoPartListWithAnd(String head, String tail) {
+    return '$head and $tail';
+  }
+
+  @override
+  String composeBoxBannerLabelDmWithGuest(int num, String userNames) {
+    String _temp0 = intl.Intl.pluralLogic(
+      num,
+      locale: localeName,
+      other: '$userNames are guests in this organization.',
+      one: '$userNames is a guest in this organization.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get composeBoxBannerLabelCannotSendUnspecifiedReason =>
       'Non puoi mandare messaggi qui.';
 
@@ -553,6 +569,9 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
 
   @override
   String get composeBoxBannerButtonSubscribe => 'Iscriviti';
+
+  @override
+  String get composeBoxBannerButtonDismiss => 'Dismiss';
 
   @override
   String get composeBoxBannerLabelEditMessage => 'Modifica messaggio';

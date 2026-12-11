@@ -1001,6 +1001,18 @@ abstract class ZulipLocalizations {
   /// **'You cannot send messages to unknown users.'**
   String get composeBoxBannerLabelUnknownDmRecipient;
 
+  /// Joins the last item of a list of names onto the rest, as in "Alice, Bob and Charlie".
+  ///
+  /// In en, this message translates to:
+  /// **'{head} and {tail}'**
+  String twoPartListWithAnd(String head, String tail);
+
+  /// Label text for a compose-box banner when the DM conversation includes one or more guest users.
+  ///
+  /// In en, this message translates to:
+  /// **'{num, plural, =1{{userNames} is a guest in this organization.} other{{userNames} are guests in this organization.}}'**
+  String composeBoxBannerLabelDmWithGuest(int num, String userNames);
+
   /// Label text for a banner replacing the compose box when you cannot send messages in the channel for an unspecified reason.
   ///
   /// In en, this message translates to:
@@ -1036,6 +1048,12 @@ abstract class ZulipLocalizations {
   /// In en, this message translates to:
   /// **'Subscribe'**
   String get composeBoxBannerButtonSubscribe;
+
+  /// Tooltip for the button to dismiss a compose-box banner.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get composeBoxBannerButtonDismiss;
 
   /// Label text for the compose-box banner when you are editing a message.
   ///

@@ -71,6 +71,7 @@ void main() {
     bool foundOldest = true,
     bool? mandatoryTopics,
     RealmTopicsPolicy? realmTopicsPolicy,
+    bool? realmEnableGuestUserDmWarning,
     int? zulipFeatureLevel,
     int? maxTopicLength,
     bool skipPumpAndSettle = false,
@@ -101,6 +102,7 @@ void main() {
       zulipFeatureLevel: zulipFeatureLevel,
       realmTopicsPolicy: realmTopicsPolicy,
       realmMandatoryTopics: mandatoryTopics,
+      realmEnableGuestUserDmWarning: realmEnableGuestUserDmWarning,
       realmAllowMessageEditing: true,
       realmMessageContentEditLimitSeconds: null,
       maxTopicLength: maxTopicLength,
@@ -1914,6 +1916,114 @@ void main() {
           await changeUserStatus(tester, user: deactivatedUsers[1], isActive: true);
           checkComposeBox(isShown: true);
         });
+      });
+    });
+
+    group('in DMs with guests', () {
+      testWidgets('member becomes a guest -> banner appears', (tester) async {
+        final user = eg.user(fullName: 'Alice', role: UserRole.member);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withUser(user.userId, selfUserId: eg.selfUser.userId),
+          otherUsers: [user],
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: false,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+
+        await store.handleEvent(RealmUserUpdateEvent(id: 1,
+          userId: user.userId, role: UserRole.guest));
+        await tester.pump();
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+      });
+
+      testWidgets('guest becomes a member -> banner goes away', (tester) async {
+        final user = eg.user(fullName: 'Alice', role: UserRole.guest);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withUser(user.userId, selfUserId: eg.selfUser.userId),
+          otherUsers: [user],
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+
+        await store.handleEvent(RealmUserUpdateEvent(id: 1,
+          userId: user.userId, role: UserRole.member));
+        await tester.pump();
+        checkBannerWithLabel(isShown: false,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+      });
+
+      testWidgets('banner lists multiple guests', (tester) async {
+        final guestUsers = [
+          eg.user(fullName: 'Alice', role: UserRole.guest),
+          eg.user(fullName: 'Bob', role: UserRole.guest),
+          eg.user(fullName: 'Charlie', role: UserRole.guest)];
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withOtherUsers(
+            guestUsers.map((u) => u.userId), selfUserId: eg.selfUser.userId),
+          otherUsers: guestUsers,
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(3, 'Alice, Bob and Charlie'));
+      });
+
+      testWidgets('banner names only the guests', (tester) async {
+        final guestUser = eg.user(fullName: 'Alice', role: UserRole.guest);
+        final memberUser = eg.user(fullName: 'Bob', role: UserRole.member);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withOtherUsers(
+            [guestUser.userId, memberUser.userId], selfUserId: eg.selfUser.userId),
+          otherUsers: [guestUser, memberUser],
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+      });
+
+      testWidgets('dismiss the banner', (tester) async {
+        final guestUser = eg.user(fullName: 'Alice', role: UserRole.guest);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withUser(guestUser.userId, selfUserId: eg.selfUser.userId),
+          otherUsers: [guestUser],
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+
+        await tester.tap(find.byIcon(ZulipIcons.remove));
+        await tester.pump();
+        checkBannerWithLabel(isShown: false,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+      });
+
+      testWidgets('no banner when no recipient is a guest', (tester) async {
+        final otherUsers = [
+          eg.user(fullName: 'Alice', role: UserRole.member),
+          eg.user(fullName: 'Bob', role: UserRole.administrator)];
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withOtherUsers(
+            otherUsers.map((u) => u.userId), selfUserId: eg.selfUser.userId),
+          otherUsers: otherUsers,
+          realmEnableGuestUserDmWarning: true);
+        checkBannerWithLabel(isShown: false,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(2, 'Alice and Bob'));
+      });
+
+      testWidgets('no banner when realm has disabled the warning', (tester) async {
+        final guestUser = eg.user(fullName: 'Alice', role: UserRole.guest);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withUser(guestUser.userId, selfUserId: eg.selfUser.userId),
+          otherUsers: [guestUser],
+          realmEnableGuestUserDmWarning: false);
+        checkBannerWithLabel(isShown: false,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
+      });
+
+      testWidgets('banner when server is too old to send the setting', (tester) async {
+        final guestUser = eg.user(fullName: 'Alice', role: UserRole.guest);
+        await prepareComposeBox(tester,
+          narrow: DmNarrow.withUser(guestUser.userId, selfUserId: eg.selfUser.userId),
+          otherUsers: [guestUser],
+          realmEnableGuestUserDmWarning: null);
+        checkBannerWithLabel(isShown: true,
+          zulipLocalizations.composeBoxBannerLabelDmWithGuest(1, 'Alice'));
       });
     });
 
