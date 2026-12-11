@@ -119,6 +119,8 @@ class InitialSnapshot {
 
   final bool realmEnableReadReceipts;
 
+  final bool? realmEnableGuestUserDmWarning; // TODO(server-10) new in FL 348
+
   final Uri realmIconUrl;
 
   final bool realmPresenceDisabled;
@@ -214,6 +216,7 @@ class InitialSnapshot {
     required this.realmAllowMessageEditing,
     required this.realmMessageContentEditLimitSeconds,
     required this.realmEnableReadReceipts,
+    required this.realmEnableGuestUserDmWarning,
     required this.realmIconUrl,
     required this.realmPresenceDisabled,
     required this.realmDefaultExternalAccounts,
