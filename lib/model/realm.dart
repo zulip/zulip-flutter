@@ -61,6 +61,7 @@ mixin RealmStore on PerAccountStoreBase, UserGroupStore {
   GroupSettingValue? get realmCanDeleteAnyMessageGroup; // TODO(server-10)
   GroupSettingValue? get realmCanDeleteOwnMessageGroup; // TODO(server-10)
   bool get realmEnableReadReceipts;
+  bool get realmEnableGuestUserDmWarning; // TODO(server-10)
   RealmTopicsPolicy? get realmTopicsPolicy; // TODO(server-11)
   bool? get realmMandatoryTopics; // TODO(server-11) Remove deprecated setting.
   int get maxFileUploadSizeMib;
@@ -211,6 +212,8 @@ mixin ProxyRealmStore on RealmStore {
   @override
   bool get realmEnableReadReceipts => realmStore.realmEnableReadReceipts;
   @override
+  bool get realmEnableGuestUserDmWarning => realmStore.realmEnableGuestUserDmWarning;
+  @override
   RealmTopicsPolicy? get realmTopicsPolicy => realmStore.realmTopicsPolicy;
   @override
   bool? get realmMandatoryTopics => realmStore.realmMandatoryTopics;
@@ -291,6 +294,9 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
     realmMessageContentDeleteLimitSeconds = initialSnapshot.realmMessageContentDeleteLimitSeconds,
     realmMessageContentEditLimitSeconds = initialSnapshot.realmMessageContentEditLimitSeconds,
     realmEnableReadReceipts = initialSnapshot.realmEnableReadReceipts,
+    // TODO(server-10): The setting doesn't exist on old servers;
+    //   before it existed, clients always showed this warning.
+    realmEnableGuestUserDmWarning = initialSnapshot.realmEnableGuestUserDmWarning ?? true,
     realmPresenceDisabled = initialSnapshot.realmPresenceDisabled,
     realmWaitingPeriodThreshold = initialSnapshot.realmWaitingPeriodThreshold,
     realmWildcardMentionPolicy = initialSnapshot.realmWildcardMentionPolicy,
@@ -453,6 +459,8 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
   final GroupSettingValue? realmCanDeleteOwnMessageGroup;
   @override
   final bool realmEnableReadReceipts;
+  @override
+  final bool realmEnableGuestUserDmWarning;
   @override
   final RealmTopicsPolicy? realmTopicsPolicy;
   @override
