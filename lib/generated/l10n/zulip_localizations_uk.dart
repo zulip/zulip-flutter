@@ -779,6 +779,9 @@ class ZulipLocalizationsUk extends ZulipLocalizations {
   String get errorDialogContinue => 'ОК';
 
   @override
+  String get errorDialogRetry => 'Retry';
+
+  @override
   String get errorDialogTitle => 'Помилка';
 
   @override

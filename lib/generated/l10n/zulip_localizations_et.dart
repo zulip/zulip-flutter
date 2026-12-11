@@ -780,6 +780,9 @@ class ZulipLocalizationsEt extends ZulipLocalizations {
   String get errorDialogContinue => 'Sobib';
 
   @override
+  String get errorDialogRetry => 'Retry';
+
+  @override
   String get errorDialogTitle => 'Viga';
 
   @override
