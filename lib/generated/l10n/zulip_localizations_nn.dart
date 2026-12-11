@@ -767,6 +767,9 @@ class ZulipLocalizationsNn extends ZulipLocalizations {
   String get errorDialogContinue => 'Greidt';
 
   @override
+  String get errorDialogRetry => 'Retry';
+
+  @override
   String get errorDialogTitle => 'Feil';
 
   @override

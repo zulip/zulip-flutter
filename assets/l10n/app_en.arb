@@ -922,6 +922,10 @@
   "@errorDialogContinue": {
     "description": "Button label in error dialogs to acknowledge the error and close the dialog."
   },
+  "errorDialogRetry": "Retry",
+  "@errorDialogRetry": {
+    "description": "Button label in error dialogs to retry the failed action."
+  },
   "errorDialogTitle": "Error",
   "@errorDialogTitle": {
     "description": "Generic title for error dialog."

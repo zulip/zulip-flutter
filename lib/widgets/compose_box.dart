@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:app_settings/app_settings.dart';
@@ -1041,21 +1042,53 @@ Future<void> _uploadFiles({
   for (final (tag, file) in uploadsInProgress) {
     final FileToUpload(:content, :length, :filename, :mimeType) = file;
     String? url;
+
+    // Read the file's contents into memory before uploading, so that
+    // the upload can be retried if it fails. The content stream can
+    // only be read once, and for a file from an ephemeral source
+    // (such as the camera, or a file shared from another app) there
+    // is no other copy of its contents to retry the upload from.
+    final Uint8List contents;
     try {
-      final result = await uploadFile(store.connection,
-        content: content,
-        length: length,
-        filename: filename,
-        contentType: mimeType,
-      );
-      url = result.url;
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in content) {
+        builder.add(chunk);
+      }
+      contents = builder.takeBytes();
     } catch (e) {
       if (!context.mounted) return;
-      // TODO(#741): Specifically handle `413 Payload Too Large`
-      // TODO(#741): On API errors, quote `msg` from server, with "The server said:"
       showErrorDialog(context: context,
         title: zulipLocalizations.errorFailedToUploadFileTitle(filename),
         message: e.toString());
+      contentController.registerUploadEnd(tag, null);
+      continue;
+    }
+
+    try {
+      while (true) {
+        try {
+          final result = await uploadFile(store.connection,
+            content: Stream.value(contents),
+            length: length,
+            filename: filename,
+            contentType: mimeType,
+          );
+          url = result.url;
+          break;
+        } catch (e) {
+          if (!context.mounted) return;
+          // TODO(#741): Specifically handle `413 Payload Too Large`
+          // TODO(#741): On API errors, quote `msg` from server, with "The server said:"
+          final shouldRetry = await showSuggestedActionDialog(
+            context: context,
+            title: zulipLocalizations.errorFailedToUploadFileTitle(filename),
+            message: e.toString(),
+            actionButtonText: zulipLocalizations.errorDialogRetry,
+          ).result;
+          if (shouldRetry != true) break;
+          if (!context.mounted) return;
+        }
+      }
     } finally {
       contentController.registerUploadEnd(tag, url);
     }

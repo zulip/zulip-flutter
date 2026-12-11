@@ -1398,6 +1398,68 @@ void main() {
           checkAppearsLoading(tester, false);
         }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
+        testWidgets('upload failure: retry succeeds', (tester) async {
+          await prepare(tester);
+
+          testBinding.pickMultipleMediaResult = [XFile.fromData(
+            mimeType: 'image/jpeg',
+            utf8.encode('asdf'),
+            name: 'image.jpg',
+            length: 12345,
+            path: '/data/user/0/com.zulipmobile/cache/image.jpg',
+          )];
+          connection.prepare(httpException: http.ClientException('Oops'));
+          connection.prepare(json:
+            UploadFileResult(url: '/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg').toJson());
+
+          await tester.tap(find.byIcon(ZulipIcons.image));
+          await tester.pump();
+          check(controller!.content.text)
+            .equals('see image: [Uploading image.jpg…]()\n\n');
+
+          await tester.pumpAndSettle();
+          // The first attempt failed; a dialog offers to retry.
+          check(find.descendant(
+            of: find.bySubtype<AlertDialog>(),
+            matching: find.text('Failed to upload file: image.jpg')))
+            .findsOne();
+
+          await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+          await tester.pumpAndSettle();
+
+          checkNoDialog(tester);
+          check(controller!.content.text)
+            .equals('see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n');
+        }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+        testWidgets('upload failure: discard gives up', (tester) async {
+          await prepare(tester);
+
+          testBinding.pickMultipleMediaResult = [XFile.fromData(
+            mimeType: 'image/jpeg',
+            utf8.encode('asdf'),
+            name: 'image.jpg',
+            length: 12345,
+            path: '/data/user/0/com.zulipmobile/cache/image.jpg',
+          )];
+          connection.prepare(httpException: http.ClientException('Oops'));
+
+          await tester.tap(find.byIcon(ZulipIcons.image));
+          await tester.pump();
+          await tester.pumpAndSettle();
+          check(find.descendant(
+            of: find.bySubtype<AlertDialog>(),
+            matching: find.text('Failed to upload file: image.jpg')))
+            .findsOne();
+
+          await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+          await tester.pumpAndSettle();
+
+          checkNoDialog(tester);
+          // The placeholder is gone, leaving just the original text.
+          check(controller!.content.text.trim()).equals('see image:');
+        }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
         testWidgets('unreadable file skipped with message; other file uploaded', (tester) async {
           await prepare(tester);
 

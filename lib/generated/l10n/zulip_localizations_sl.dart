@@ -790,6 +790,9 @@ class ZulipLocalizationsSl extends ZulipLocalizations {
   String get errorDialogContinue => 'V redu';
 
   @override
+  String get errorDialogRetry => 'Retry';
+
+  @override
   String get errorDialogTitle => 'Napaka';
 
   @override

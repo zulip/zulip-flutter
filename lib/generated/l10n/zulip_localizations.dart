@@ -1415,6 +1415,12 @@ abstract class ZulipLocalizations {
   /// **'OK'**
   String get errorDialogContinue;
 
+  /// Button label in error dialogs to retry the failed action.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get errorDialogRetry;
+
   /// Generic title for error dialog.
   ///
   /// In en, this message translates to:
