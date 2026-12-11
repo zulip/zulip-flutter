@@ -120,6 +120,19 @@ void main() {
     check(find.text(longString).evaluate()).isNotEmpty();
   });
 
+  testWidgets('profile updates immediately when an offline user comes online', (tester) async {
+    final user = eg.user();
+    await setupPage(tester, users: [user], pageUserId: user.userId);
+    check(find.text('Not active in the last year')).findsOne();
+    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+    await store.handleEvent(Event.fromJson({'id': 1, 'type': 'presence', 'presences': {
+      '${user.userId}': {'active_timestamp': now, 'idle_timestamp': now - 1000},
+    }}));
+    await tester.pump();
+    check(find.text('Active now')).findsOne();
+    check(find.text('Not active in the last year')).findsNothing();
+  });
+
   group('_LastActiveTime', () {
     Future<void> update(WidgetTester tester, User user, {
       required int activeSeconds,
