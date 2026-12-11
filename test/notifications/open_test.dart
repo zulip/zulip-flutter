@@ -86,7 +86,7 @@ void main() {
 
   Future<void> init() async {
     addTearDown(testBinding.reset);
-    testBinding.firebaseMessagingInitialToken = '012abc';
+    testBinding.initialPushToken = '012abc';
     addTearDown(NotificationService.debugReset);
     NotificationService.debugBackgroundIsolateIsLive = false;
     PushDeviceManager.debugAutoPause = true;

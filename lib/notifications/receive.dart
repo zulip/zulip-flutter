@@ -1,14 +1,16 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../api/core.dart';
 import '../api/notifications.dart';
 import '../api/route/notifications.dart';
 import '../firebase_options.dart';
+import '../host/notifications.dart';
 import '../log.dart';
 import '../model/binding.dart';
 import '../model/push_key.dart';
@@ -95,10 +97,7 @@ class NotificationService {
         await _getFcmToken();
 
       case TargetPlatform.iOS: // TODO(#324): defer requesting notif permission
-        await ZulipBinding.instance.firebaseInitializeApp(
-          options: kFirebaseOptionsIos);
-
-        if (!await _requestPermission()) {
+        if (!await _iosRequestAuthorization()) {
           // TODO(#324): request only "provisional" permission at this stage:
           //   https://github.com/zulip/zulip-flutter/issues/324#issuecomment-1771400325
           //   then proceed to get and use the token just like on Android
@@ -117,18 +116,24 @@ class NotificationService {
     }
   }
 
-  Future<bool> _requestPermission() async {
+  Future<void> _requestPermission() async {
     // Docs on this API: https://firebase.flutter.dev/docs/messaging/permissions/
     final settings = await ZulipBinding.instance.firebaseMessaging
       .requestPermission();
     assert(debugLog('notif authorization: ${settings.authorizationStatus}'));
-    switch (settings.authorizationStatus) {
-      case AuthorizationStatus.denied:
-      case AuthorizationStatus.deniedPermanently:
+  }
+
+  Future<bool> _iosRequestAuthorization() async {
+    final status = await ZulipBinding.instance.notificationPigeonApi
+      .iosRequestAuthorization();
+    assert(debugLog('notif authorization: $status'));
+    switch (status) {
+      case IosNotificationAuthorizationStatus.denied:
         return false;
-      case AuthorizationStatus.authorized:
-      case AuthorizationStatus.provisional:
-      case AuthorizationStatus.notDetermined:
+      case IosNotificationAuthorizationStatus.notDetermined:
+      case IosNotificationAuthorizationStatus.authorized:
+      case IosNotificationAuthorizationStatus.provisional:
+      case IosNotificationAuthorizationStatus.ephemeral:
         return true;
     }
   }
@@ -146,8 +151,20 @@ class NotificationService {
   }
 
   Future<void> _getApnsToken() async {
-    final value = await ZulipBinding.instance.firebaseMessaging.getAPNSToken();
-    // TODO(#323) warn user if getAPNSToken returns null, or doesn't timely return
+    // TODO(#323) warn user if registering fails, or doesn't timely return
+    final Uint8List deviceToken;
+    try {
+      deviceToken = await ZulipBinding.instance.notificationPigeonApi
+        .iosRegisterApns();
+    } on PlatformException catch (e) {
+      // TODO(log)
+      // TODO retry, if the error might be transient (like no network)
+      assert(debugLog("notif APNs registration failed: $e"));
+      return;
+    }
+    // Uppercase hexadecimal: the form Zulip servers already have
+    // for existing installs, which got it from firebase_messaging.
+    final value = hex.encode(deviceToken).toUpperCase();
     assert(debugLog("notif APNs token: $value"));
     token.value = value;
   }

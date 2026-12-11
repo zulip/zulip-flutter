@@ -80,7 +80,7 @@ void main() {
 
   group('register token', () {
     group('e2ee', () { // TODO(server-12) un-nest this when legacy version gone
-      const someToken = '012abc';
+      const someToken = '012ABC';
       const otherToken = '345def';
 
       late int now;
@@ -90,7 +90,7 @@ void main() {
       // (This is probably the common case.)
       Future<void> prepareToken(String token) async {
         now = testBinding.utcNow().millisecondsSinceEpoch ~/ 1000;
-        testBinding.firebaseMessagingInitialToken = token;
+        testBinding.initialPushToken = token;
         testBinding.packageInfoResult = eg.packageInfo(packageName: 'com.zulip.flutter');
         await NotificationService.instance.start();
       }
@@ -277,7 +277,7 @@ void main() {
       test('token initially unknown; send when known', () => awaitFakeAsync((async) async {
         // This tests the case where the store is created while our
         // request for the token is still pending.
-        testBinding.firebaseMessagingInitialToken = someToken;
+        testBinding.initialPushToken = someToken;
         testBinding.packageInfoResult = eg.packageInfo(packageName: 'com.zulip.flutter');
         final startFuture = Future<void>.delayed(Duration(milliseconds: 100))
           .then((_) => NotificationService.instance.start());
@@ -333,7 +333,7 @@ void main() {
         // This tests the case where [NotificationService.start] has already
         // learned the token before the store is created.
         // (This is probably the common case.)
-        testBinding.firebaseMessagingInitialToken = '012abc';
+        testBinding.initialPushToken = '012ABC';
         testBinding.packageInfoResult = eg.packageInfo(packageName: 'com.zulip.flutter');
         await NotificationService.instance.start();
 
@@ -342,9 +342,9 @@ void main() {
         connection.prepare(json: {});
         await model.debugUnpauseRegisterToken();
         if (defaultTargetPlatform == TargetPlatform.android) {
-          checkLastRequestFcm(token: '012abc');
+          checkLastRequestFcm(token: '012ABC');
         } else {
-          checkLastRequestApns(token: '012abc', appid: 'com.zulip.flutter');
+          checkLastRequestApns(token: '012ABC', appid: 'com.zulip.flutter');
         }
 
         if (defaultTargetPlatform == TargetPlatform.android) {
@@ -359,7 +359,7 @@ void main() {
       testAndroidIos('token initially unknown', () => awaitFakeAsync((async) async {
         // This tests the case where the store is created while our
         // request for the token is still pending.
-        testBinding.firebaseMessagingInitialToken = '012abc';
+        testBinding.initialPushToken = '012ABC';
         testBinding.packageInfoResult = eg.packageInfo(packageName: 'com.zulip.flutter');
         final startFuture = Future<void>.delayed(Duration(milliseconds: 100))
           .then((_) => NotificationService.instance.start());
@@ -382,9 +382,9 @@ void main() {
         await startFuture;
         async.flushMicrotasks();
         if (defaultTargetPlatform == TargetPlatform.android) {
-          checkLastRequestFcm(token: '012abc');
+          checkLastRequestFcm(token: '012ABC');
         } else {
-          checkLastRequestApns(token: '012abc', appid: 'com.zulip.flutter');
+          checkLastRequestApns(token: '012ABC', appid: 'com.zulip.flutter');
         }
 
         if (defaultTargetPlatform == TargetPlatform.android) {
@@ -401,18 +401,18 @@ void main() {
         addTearDown(() => debugDefaultTargetPlatformOverride = origTargetPlatform);
         debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 
-        testBinding.firebaseMessagingInitialToken = '012abc';
+        testBinding.initialPushToken = '012ABC';
         testBinding.packageInfoResult = eg.packageInfo(packageName: 'com.example.test');
         await NotificationService.instance.start();
 
         await prepareStoreLegacy();
         connection.prepare(json: {});
         await model.debugUnpauseRegisterToken();
-        checkLastRequestApns(token: '012abc', appid: 'com.example.test');
+        checkLastRequestApns(token: '012ABC', appid: 'com.example.test');
       }));
 
       test('set possibleLegacyPushToken', () => awaitFakeAsync((async) async {
-        testBinding.firebaseMessagingInitialToken = '012abc';
+        testBinding.initialPushToken = '012abc';
         await NotificationService.instance.start();
 
         await prepareStoreLegacy();

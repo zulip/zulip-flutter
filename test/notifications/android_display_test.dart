@@ -229,7 +229,7 @@ void main() {
     if (addSelfAccount) {
       await addAccount(eg.selfAccount);
     }
-    testBinding.firebaseMessagingInitialToken = '012abc';
+    testBinding.initialPushToken = '012abc';
     addTearDown(NotificationService.debugReset);
     NotificationService.debugBackgroundIsolateIsLive = false;
     await NotificationService.instance.start();
