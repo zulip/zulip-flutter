@@ -27,6 +27,9 @@ mixin MessageStore on ChannelStore {
   /// All starred messages, as message IDs.
   Set<int> get starredMessages;
 
+  /// Pending reminders, indexed by their target message ID.
+  Map<int, Reminder> get reminders;
+
   /// [OutboxMessage]s sent by the user, indexed by [OutboxMessage.localMessageId].
   Map<int, OutboxMessage> get outboxMessages;
 
@@ -213,6 +216,8 @@ mixin ProxyMessageStore on MessageStore {
   @override
   Set<int> get starredMessages => messageStore.starredMessages;
   @override
+  Map<int, Reminder> get reminders => messageStore.reminders;
+  @override
   Map<int, OutboxMessage> get outboxMessages => messageStore.outboxMessages;
   @override
   void registerMessageList(MessageListView view) =>
@@ -269,15 +274,20 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
   MessageStoreImpl({
     required super.channels,
     required List<int> initialStarredMessages,
+    required List<Reminder> initialReminders,
   }) :
      messages = {},
-     starredMessages = Set.of(initialStarredMessages);
+     starredMessages = Set.of(initialStarredMessages),
+     reminders = {for (final reminder in initialReminders) reminder.reminderTargetMessageId: reminder};
 
   @override
   final Map<int, Message> messages;
 
   @override
   final Set<int> starredMessages;
+
+  @override
+  final Map<int, Reminder> reminders;
 
   @override
   final Set<MessageListView> _messageListViews = {};
@@ -847,6 +857,27 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     }
 
     return false;
+  }
+
+  bool handleRemindersEvent(RemindersEvent event) {
+    final changedMessageIds = <int>[];
+    switch (event) {
+      case RemindersAddEvent():
+        for (final reminder in event.reminders) {
+          reminders[reminder.reminderTargetMessageId] = reminder;
+          changedMessageIds.add(reminder.reminderTargetMessageId);
+        }
+      case RemindersRemoveEvent():
+        final entry = reminders.entries.firstWhereOrNull((entry) =>
+          entry.value.reminderId == event.reminderId);
+        if (entry != null) {
+          reminders.remove(entry.key);
+          changedMessageIds.add(entry.key);
+        }
+    }
+    if (changedMessageIds.isEmpty) return false;
+    _notifyMessageListViews(changedMessageIds);
+    return true;
   }
 
   void handleReactionEvent(ReactionEvent event) {

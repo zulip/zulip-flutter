@@ -56,6 +56,34 @@ class GroupSettingValueNameless extends GroupSettingValue {
   Map<String, dynamic> toJson() => _$GroupSettingValueNamelessToJson(this);
 }
 
+/// A pending reminder, as in https://zulip.com/api/get-reminders.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class Reminder {
+  final int reminderId;
+  final String type;
+  final List<int> to;
+  final String content;
+  final String renderedContent;
+  final int scheduledDeliveryTimestamp;
+  final bool failed;
+  final int reminderTargetMessageId;
+
+  Reminder({
+    required this.reminderId,
+    required this.type,
+    required this.to,
+    required this.content,
+    required this.renderedContent,
+    required this.scheduledDeliveryTimestamp,
+    required this.failed,
+    required this.reminderTargetMessageId,
+  });
+
+  factory Reminder.fromJson(Map<String, dynamic> json) => _$ReminderFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ReminderToJson(this);
+}
+
 /// As in [InitialSnapshot.customProfileFields].
 ///
 /// For docs, search for "custom_profile_fields:"

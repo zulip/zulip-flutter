@@ -53,6 +53,8 @@ class InitialSnapshot {
 
   final List<RecentDmConversation> recentPrivateConversations;
 
+  final List<Reminder>? reminders; // TODO(server-11)
+
   final List<SavedSnippet>? savedSnippets; // TODO(server-10)
 
   final List<Subscription> subscriptions;
@@ -192,6 +194,7 @@ class InitialSnapshot {
     required this.realmEmoji,
     required this.realmUserGroups,
     required this.recentPrivateConversations,
+    required this.reminders,
     required this.savedSnippets,
     required this.subscriptions,
     required this.channelFolders,

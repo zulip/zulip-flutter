@@ -144,6 +144,21 @@ GetServerSettingsResult serverSettings({
   );
 }
 
+Reminder reminder({
+  int reminderId = 17,
+  int reminderTargetMessageId = 42,
+  int scheduledDeliveryTimestamp = 1800000000,
+  bool failed = false,
+}) => Reminder(
+  reminderId: reminderId,
+  type: 'private',
+  to: [selfUser.userId],
+  content: 'Reminder',
+  renderedContent: '<p>Reminder</p>',
+  scheduledDeliveryTimestamp: scheduledDeliveryTimestamp,
+  failed: failed,
+  reminderTargetMessageId: reminderTargetMessageId);
+
 CustomProfileField customProfileField(
   int id,
   CustomProfileFieldType type, {
@@ -1411,6 +1426,7 @@ InitialSnapshot initialSnapshot({
   String? zulipMergeBase,
   List<String>? alertWords,
   List<CustomProfileField>? customProfileFields,
+  List<Reminder>? reminders,
   int? realmDateCreated,
   int? maxChannelNameLength,
   int? maxTopicLength,
@@ -1475,6 +1491,7 @@ InitialSnapshot initialSnapshot({
     zulipMergeBase: zulipMergeBase ?? recentZulipVersion,
     alertWords: alertWords ?? ['klaxon'],
     customProfileFields: customProfileFields ?? [],
+    reminders: reminders ?? [],
     realmDateCreated: realmDateCreated ?? utcTimestamp(DateTime.utc(2020, 1, 15)),
     maxChannelNameLength: maxChannelNameLength ?? 60,
     maxTopicLength: maxTopicLength ?? 60,

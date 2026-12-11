@@ -26,6 +26,29 @@ Map<String, dynamic> _$GroupSettingValueNamelessToJson(
   'direct_subgroups': instance.directSubgroups,
 };
 
+Reminder _$ReminderFromJson(Map<String, dynamic> json) => Reminder(
+  reminderId: (json['reminder_id'] as num).toInt(),
+  type: json['type'] as String,
+  to: (json['to'] as List<dynamic>).map((e) => (e as num).toInt()).toList(),
+  content: json['content'] as String,
+  renderedContent: json['rendered_content'] as String,
+  scheduledDeliveryTimestamp: (json['scheduled_delivery_timestamp'] as num)
+      .toInt(),
+  failed: json['failed'] as bool,
+  reminderTargetMessageId: (json['reminder_target_message_id'] as num).toInt(),
+);
+
+Map<String, dynamic> _$ReminderToJson(Reminder instance) => <String, dynamic>{
+  'reminder_id': instance.reminderId,
+  'type': instance.type,
+  'to': instance.to,
+  'content': instance.content,
+  'rendered_content': instance.renderedContent,
+  'scheduled_delivery_timestamp': instance.scheduledDeliveryTimestamp,
+  'failed': instance.failed,
+  'reminder_target_message_id': instance.reminderTargetMessageId,
+};
+
 CustomProfileField _$CustomProfileFieldFromJson(Map<String, dynamic> json) =>
     CustomProfileField(
       id: (json['id'] as num).toInt(),

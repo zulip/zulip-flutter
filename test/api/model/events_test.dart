@@ -10,6 +10,31 @@ import 'events_checks.dart';
 import 'model_checks.dart';
 
 void main() {
+  test('reminder event payloads round-trip', () {
+    final reminder = eg.reminder(failed: true);
+    final add = Event.fromJson({
+      'id': 1, 'type': 'reminders', 'op': 'add', 'reminders': [reminder.toJson()],
+    }) as RemindersAddEvent;
+    check(add.reminders.single).jsonEquals(reminder);
+    check(add).jsonEquals({'id': 1, 'type': 'reminders', 'op': 'add', 'reminders': [reminder]});
+    final removeJson = {'id': 2, 'type': 'reminders', 'op': 'remove', 'reminder_id': 17};
+    final remove = Event.fromJson(removeJson) as RemindersRemoveEvent;
+    check(remove.reminderId).equals(17);
+    check(remove).jsonEquals(removeJson);
+    check(Event.fromJson({'id': 3, 'type': 'reminders', 'op': 'future'}))
+      .isA<UnexpectedEvent>();
+  });
+
+  test('recognize reminder events', () {
+    // Regression test for https://github.com/zulip/zulip-flutter/issues/2310.
+    for (final json in <Map<String, dynamic>>[
+      {'id': 1, 'type': 'reminders', 'op': 'add', 'reminders': <dynamic>[]},
+      {'id': 2, 'type': 'reminders', 'op': 'remove', 'reminder_id': 17},
+    ]) {
+      check(Event.fromJson(json) is UnexpectedEvent).isFalse();
+    }
+  });
+
   test('user_settings: all known settings have event handling', () {
     final dataClassFieldNames = UserSettings.debugKnownNames;
     final enumNames = UserSettingName.values.map((n) => n.name);

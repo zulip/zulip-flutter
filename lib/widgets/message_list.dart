@@ -2436,6 +2436,8 @@ class MessageWithPossibleSender extends StatelessWidget {
                       content,
                       if ((message.reactions?.total ?? 0) > 0)
                         ReactionChipsList(messageId: message.id, reactions: message.reactions!),
+                      if (store.reminders[message.id] case final reminder?)
+                        MessageReminderLabel(reminder: reminder),
                       if (editMessageErrorStatus != null)
                         _EditMessageStatusRow(messageId: message.id, status: editMessageErrorStatus)
                       else if (editStateText != null)
@@ -2456,6 +2458,36 @@ class MessageWithPossibleSender extends StatelessWidget {
                 child: star),
             ]),
         ])));
+  }
+}
+
+@visibleForTesting
+class MessageReminderLabel extends StatelessWidget {
+  const MessageReminderLabel({required this.reminder});
+
+  final Reminder reminder;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = PerAccountStoreWidget.of(context);
+    final localizations = ZulipLocalizations.of(context);
+    final designVariables = DesignVariables.of(context);
+    final color = reminder.failed ? designVariables.contextMenuItemTextDanger
+      : designVariables.textMessageMuted;
+    final time = MessageTimestampStyle.full.format(reminder.scheduledDeliveryTimestamp,
+      now: ZulipBinding.instance.utcNow().toLocal(),
+      zulipLocalizations: localizations,
+      twentyFourHourTimeMode: store.userSettings.twentyFourHourTime)!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ExcludeSemantics(child: Icon(ZulipIcons.clock, size: 16, color: color)),
+        const SizedBox(width: 4),
+        Expanded(child: Text(reminder.failed
+          ? localizations.messageReminderFailedLabel(time)
+          : localizations.messageReminderLabel(time),
+          style: TextStyle(color: color, fontSize: 12))),
+      ]));
   }
 }
 

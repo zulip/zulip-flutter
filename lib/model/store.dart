@@ -725,7 +725,8 @@ class PerAccountStore extends PerAccountStoreBase with
       channels: channels,
       topics: Topics(core: core),
       messages: MessageStoreImpl(channels: channels,
-        initialStarredMessages: initialSnapshot.starredMessages),
+        initialStarredMessages: initialSnapshot.starredMessages,
+        initialReminders: initialSnapshot.reminders ?? []),
       unreads: Unreads(core: core, channelStore: channels,
         initial: initialSnapshot.unreadMsgs),
       recentDmConversationsView: RecentDmConversationsView(core: core,
@@ -985,6 +986,9 @@ class PerAccountStore extends PerAccountStoreBase with
         _users.handleRealmUserEvent(event);
         autocompleteViewManager.handleRealmUserUpdateEvent(event);
         notifyListeners();
+
+      case RemindersEvent():
+        if (_messages.handleRemindersEvent(event)) notifyListeners();
 
       case SavedSnippetsEvent():
         assert(debugLog('server event: saved_snippets/${event.op}'));

@@ -54,6 +54,9 @@ InitialSnapshot _$InitialSnapshotFromJson(
       (json['recent_private_conversations'] as List<dynamic>)
           .map((e) => RecentDmConversation.fromJson(e as Map<String, dynamic>))
           .toList(),
+  reminders: (json['reminders'] as List<dynamic>?)
+      ?.map((e) => Reminder.fromJson(e as Map<String, dynamic>))
+      .toList(),
   savedSnippets: (json['saved_snippets'] as List<dynamic>?)
       ?.map((e) => SavedSnippet.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -193,6 +196,7 @@ Map<String, dynamic> _$InitialSnapshotToJson(
   'realm_emoji': instance.realmEmoji,
   'realm_user_groups': instance.realmUserGroups,
   'recent_private_conversations': instance.recentPrivateConversations,
+  'reminders': instance.reminders,
   'saved_snippets': instance.savedSnippets,
   'subscriptions': instance.subscriptions,
   'channel_folders': instance.channelFolders,
