@@ -19,6 +19,29 @@ import 'store.dart';
 
 const _apiSendMessage = sendMessage; // Bit ugly; for alternatives, see: https://chat.zulip.org/#narrow/stream/243-mobile-team/topic/flutter.3A.20PerAccountStore.20methods/near/1545809
 
+/// A listenable view of one message in a [PerAccountStore].
+///
+/// The owner must call [dispose] when the view is no longer needed.
+/// [message] is null if the message is unknown or has been deleted.
+class MessageView extends ChangeNotifier {
+  MessageView({required this.store, required this.messageId}) {
+    store.registerMessageView(this);
+  }
+
+  final PerAccountStore store;
+  final int messageId;
+
+  Message? get message => store.messages[messageId];
+
+  void _notifyChanged() => notifyListeners();
+
+  @override
+  void dispose() {
+    store.unregisterMessageView(this);
+    super.dispose();
+  }
+}
+
 /// The portion of [PerAccountStore] for messages and message lists.
 mixin MessageStore on ChannelStore {
   /// All known messages, indexed by [Message.id].
@@ -31,6 +54,9 @@ mixin MessageStore on ChannelStore {
   Map<int, OutboxMessage> get outboxMessages;
 
   Set<MessageListView> get debugMessageListViews;
+
+  void registerMessageView(MessageView view);
+  void unregisterMessageView(MessageView view);
 
   void registerMessageList(MessageListView view);
   void unregisterMessageList(MessageListView view);
@@ -215,6 +241,10 @@ mixin ProxyMessageStore on MessageStore {
   @override
   Map<int, OutboxMessage> get outboxMessages => messageStore.outboxMessages;
   @override
+  void registerMessageView(MessageView view) => messageStore.registerMessageView(view);
+  @override
+  void unregisterMessageView(MessageView view) => messageStore.unregisterMessageView(view);
+  @override
   void registerMessageList(MessageListView view) =>
     messageStore.registerMessageList(view);
   @override
@@ -301,13 +331,39 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     assert(removed);
   }
 
+  final Set<MessageView> _messageViews = {};
+
+  @override
+  void registerMessageView(MessageView view) {
+    assert(!_disposed);
+    final added = _messageViews.add(view);
+    assert(added);
+  }
+
+  @override
+  void unregisterMessageView(MessageView view) {
+    final removed = _messageViews.remove(view);
+    assert(removed);
+  }
+
+  void _notifyMessageViews(Iterable<int> messageIds) {
+    if (_messageViews.isEmpty) return;
+    final matchingViews = _messageViews.where((view) =>
+      messageIds.contains(view.messageId)).toList();
+    for (final view in matchingViews) {
+      if (_messageViews.contains(view)) view._notifyChanged();
+    }
+  }
+
   void _notifyMessageListViewsForOneMessage(int messageId) {
+    _notifyMessageViews([messageId]);
     for (final view in _messageListViews) {
       view.notifyListenersIfMessagePresent(messageId);
     }
   }
 
   void _notifyMessageListViews(Iterable<int> messageIds) {
+    _notifyMessageViews(messageIds);
     for (final view in _messageListViews) {
       view.notifyListenersIfAnyMessagePresent(messageIds);
     }
@@ -418,8 +474,10 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
   void reconcileMessages(List<Message> messages) {
     assert(!_disposed);
     List<Message>? newlyLearned;
+    final changedMessageIds = <int>[];
     for (int i = 0; i < messages.length; i++) {
       final message = messages[i];
+      final previous = this.messages[message.id];
 
       // TODO(#649) update Unreads, if [Unreads.oldUnreadsMissing]
       // TODO(#650) update RecentDmConversationsView
@@ -438,6 +496,7 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
           return result;
         },
         (current) => _reconcileRecognizedMessage(current, message));
+      if (!identical(previous, messages[i])) changedMessageIds.add(message.id);
     }
 
     if (newlyLearned case final newlyLearned?) {
@@ -447,6 +506,7 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     }
 
     _removeDeliveredOutboxMessages();
+    _notifyMessageViews(changedMessageIds);
   }
 
   Message _reconcileUnrecognizedMessage(Message incoming) {
@@ -669,6 +729,7 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     for (final view in _messageListViews) {
       view.handleMessageEvent(event);
     }
+    _notifyMessageViews([message.id]);
   }
 
   void handleUpdateMessageEvent(UpdateMessageEvent event) {
@@ -789,6 +850,7 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     for (final view in _messageListViews) {
       view.handleDeleteMessageEvent(event);
     }
+    _notifyMessageViews(event.messageIds);
     return perAccountStoreShouldNotify;
   }
 
@@ -811,6 +873,7 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
         if (view.messages.isEmpty) continue;
         view.notifyListeners();
       }
+      _notifyMessageViews(messages.keys);
     } else {
       bool anyMessageFound = false;
       for (final messageId in event.messages) {

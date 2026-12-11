@@ -8,6 +8,7 @@ import '../api/route/messages.dart';
 import '../generated/l10n/zulip_localizations.dart';
 import '../model/autocomplete.dart';
 import '../model/emoji.dart';
+import '../model/message.dart';
 import '../model/store.dart';
 import 'action_sheet.dart';
 import 'color.dart';
@@ -600,6 +601,7 @@ class _ViewReactionsState extends State<ViewReactions> with PerAccountStoreAware
   String? emojiName;
 
   PerAccountStore? store;
+  MessageView? messageView;
 
   void _setSelection(ReactionWithVotes? selection) {
     setState(() {
@@ -621,7 +623,7 @@ class _ViewReactionsState extends State<ViewReactions> with PerAccountStoreAware
   }
 
   ReactionWithVotes? _findMatchingReaction() {
-    final message = PerAccountStoreWidget.of(context).messages[widget.messageId];
+    final message = messageView?.message;
 
     final reactions = message?.reactions?.aggregated;
 
@@ -648,15 +650,33 @@ class _ViewReactionsState extends State<ViewReactions> with PerAccountStoreAware
 
   @override
   void onNewStore() {
-    // TODO(#1747) listen for changes in the message's reactions
     store?.removeListener(_storeChanged);
     store = PerAccountStoreWidget.of(context);
     store!.addListener(_storeChanged);
+    _listenToMessage();
     _reconcile();
+  }
+
+  void _listenToMessage() {
+    messageView?.dispose();
+    messageView = MessageView(store: store!, messageId: widget.messageId)
+      ..addListener(_storeChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant ViewReactions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.messageId != widget.messageId) {
+      reactionType = widget.initialReactionType;
+      emojiCode = widget.initialEmojiCode;
+      _listenToMessage();
+      _reconcile();
+    }
   }
 
   @override
   void dispose() {
+    messageView?.dispose();
     store?.removeListener(_storeChanged);
     super.dispose();
   }

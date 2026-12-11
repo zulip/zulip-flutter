@@ -120,6 +120,95 @@ void main() {
     checkNotified(count: messageList.fetched ? messages.length : 0);
   }
 
+  group('MessageView', () {
+    test('observe arrival, reaction, edit, and deletion of one message', () async {
+      await prepare();
+      final message = eg.streamMessage();
+      final view = MessageView(store: store, messageId: message.id);
+      addTearDown(view.dispose);
+      var notifications = 0;
+      view.addListener(() => notifications++);
+      check(view.message).isNull();
+      await store.addMessage(message);
+      check(view.message).identicalTo(store.messages[message.id]);
+      check(notifications).equals(1);
+      await store.handleEvent(eg.reactionEvent(eg.unicodeEmojiReaction, ReactionOp.add, message.id));
+      check(view.message!.reactions!.total).equals(1);
+      check(notifications).equals(2);
+      await store.handleEvent(eg.updateMessageEditEvent(message, renderedContent: '<p>Edited</p>'));
+      check(view.message!.content).equals('<p>Edited</p>');
+      check(notifications).equals(3);
+      await store.handleEvent(eg.deleteMessageEvent([message]));
+      check(view.message).isNull();
+      check(notifications).equals(4);
+    });
+
+    test('ignore unrelated messages and unregister on disposal', () async {
+      await prepare();
+      final message = eg.streamMessage();
+      final other = eg.streamMessage();
+      await store.addMessages([message, other]);
+      final view = MessageView(store: store, messageId: message.id);
+      var notifications = 0;
+      view.addListener(() => notifications++);
+      await store.handleEvent(eg.reactionEvent(eg.unicodeEmojiReaction, ReactionOp.add, other.id));
+      check(notifications).equals(0);
+      view.dispose();
+      await store.handleEvent(eg.reactionEvent(eg.unicodeEmojiReaction, ReactionOp.add, message.id));
+      check(notifications).equals(0);
+    });
+
+    test('unregister after the store is disposed', () {
+      final store = eg.store();
+      final view = MessageView(store: store, messageId: 1);
+      store.dispose();
+      view.dispose();
+    });
+
+    test('notify on bulk flag updates', () async {
+      await prepare();
+      final message = eg.streamMessage(flags: []);
+      await store.addMessage(message);
+      final view = MessageView(store: store, messageId: message.id);
+      addTearDown(view.dispose);
+      var notifications = 0;
+      view.addListener(() => notifications++);
+      await store.handleEvent(UpdateMessageFlagsAddEvent(id: 1,
+        flag: MessageFlag.read, messages: [], all: true));
+      check(view.message!.flags).contains(MessageFlag.read);
+      check(notifications).equals(1);
+    });
+
+    test('refresh a message from a fetch', () async {
+      await prepare(isChannelSubscribed: false);
+      final message = eg.streamMessage();
+      final view = MessageView(store: store, messageId: message.id);
+      addTearDown(view.dispose);
+      var notifications = 0;
+      view.addListener(() => notifications++);
+      store.reconcileMessages([message]);
+      check(notifications).equals(1);
+      final refreshed = eg.streamMessage(id: message.id, content: '<p>Refreshed</p>');
+      store.reconcileMessages([refreshed]);
+      check(view.message!.content).equals('<p>Refreshed</p>');
+      check(notifications).equals(2);
+    });
+
+    test('allow one listener to unregister another view', () async {
+      await prepare();
+      final message = eg.streamMessage();
+      await store.addMessage(message);
+      final first = MessageView(store: store, messageId: message.id);
+      addTearDown(first.dispose);
+      final second = MessageView(store: store, messageId: message.id);
+      var notifications = 0;
+      first.addListener(second.dispose);
+      second.addListener(() => notifications++);
+      await store.handleEvent(eg.reactionEvent(eg.unicodeEmojiReaction, ReactionOp.add, message.id));
+      check(notifications).equals(0);
+    });
+  });
+
   test('dispose cancels pending timers', () => awaitFakeAsync((async) async {
     final stream = eg.stream();
     final store = eg.store();
