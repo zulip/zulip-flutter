@@ -46,6 +46,11 @@ mixin ChannelStore on UserStore {
   /// All the channel folders, including archived ones, indexed by ID.
   Map<int, ChannelFolder> get channelFolders;
 
+  bool selfCanViewChannelMembers(ZulipStream channel) =>
+    selfHasContentAccess(channel)
+      // TODO(server-12): Older servers reject the request for archived channels.
+      && (!channel.isArchived || zulipFeatureLevel >= 480);
+
   static int compareChannelsByName(ZulipStream a, ZulipStream b) {
     // A user gave feedback wanting zulip-flutter to match web in putting
     // emoji-prefixed channels first; see #1202.
@@ -698,7 +703,7 @@ class ChannelStoreImpl extends HasUserStore with ChannelStore {
 
       case SubscriptionPeerAddEvent():
       case SubscriptionPeerRemoveEvent():
-        // We don't currently store the data these would update; that's #374.
+        // Membership data is handled by ChannelMembers.
     }
   }
 

@@ -10,6 +10,18 @@ import '../../stdlib_checks.dart';
 import '../fake_api.dart';
 
 void main() {
+  test('getSubscribers uses channel ID and reads member IDs', () {
+    return FakeApiConnection.with_((connection) async {
+      connection.prepare(json: {'subscribers': [11, 26]});
+      final result = await getSubscribers(connection, channelId: 42);
+      check(result.subscribers).deepEquals([11, 26]);
+      check(connection.takeRequests()).single.isA<http.Request>()
+        ..method.equals('GET')
+        ..url.path.equals('/api/v1/streams/42/members')
+        ..url.queryParameters.isEmpty();
+    });
+  });
+
   test('smoke subscribeToChannel', () {
     return FakeApiConnection.with_((connection) async {
       connection.prepare(json: {});

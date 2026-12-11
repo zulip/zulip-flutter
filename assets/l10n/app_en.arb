@@ -92,6 +92,26 @@
   "@permissionsDeniedCameraAccess": {
     "description": "Message for dialog asking the user to grant permissions for camera access."
   },
+  "actionSheetOptionViewMembers": "View members",
+  "@actionSheetOptionViewMembers": {"description": "Channel action-sheet button opening its member list."},
+  "channelMembersPageTitle": "Members of {channelName}",
+  "@channelMembersPageTitle": {"description": "Page title for the list of members of a channel.", "placeholders": {"channelName": {"type": "String", "example": "design"}}},
+  "channelMembersSearchHint": "Search members",
+  "@channelMembersSearchHint": {"description": "Hint for searching the channel member list."},
+  "channelMembersCount": "{count, plural, =1{1 member} other{{count} members}}",
+  "@channelMembersCount": {"description": "Number of active members in a channel.", "placeholders": {"count": {"type": "int", "example": "4"}}},
+  "channelMembersEmpty": "This channel has no members.",
+  "@channelMembersEmpty": {"description": "Empty channel member list."},
+  "channelMembersNoMatches": "No matching members.",
+  "@channelMembersNoMatches": {"description": "No members match the current search."},
+  "channelMembersLoadError": "Could not load channel members.",
+  "@channelMembersLoadError": {"description": "Error while requesting the channel member list."},
+  "channelMembersRetry": "Try again",
+  "@channelMembersRetry": {"description": "Button retrying a failed channel member request."},
+  "channelMembersRefresh": "Refresh members",
+  "@channelMembersRefresh": {"description": "Tooltip for refreshing a channel member list."},
+  "channelMembersUnavailable": "This channel is not available.",
+  "@channelMembersUnavailable": {"description": "Shown when the user cannot access the channel member list."},
   "actionSheetOptionSubscribe": "Subscribe",
   "@actionSheetOptionSubscribe": {
     "description": "Label in the channel action sheet for subscribing to the channel."

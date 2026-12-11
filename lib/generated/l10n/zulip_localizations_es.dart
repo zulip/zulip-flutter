@@ -86,6 +86,46 @@ class ZulipLocalizationsEs extends ZulipLocalizations {
       'Para subir una imagen, concede a Zulip permisos adicionales en Ajustes.';
 
   @override
+  String get actionSheetOptionViewMembers => 'View members';
+
+  @override
+  String channelMembersPageTitle(String channelName) {
+    return 'Members of $channelName';
+  }
+
+  @override
+  String get channelMembersSearchHint => 'Search members';
+
+  @override
+  String channelMembersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get channelMembersEmpty => 'This channel has no members.';
+
+  @override
+  String get channelMembersNoMatches => 'No matching members.';
+
+  @override
+  String get channelMembersLoadError => 'Could not load channel members.';
+
+  @override
+  String get channelMembersRetry => 'Try again';
+
+  @override
+  String get channelMembersRefresh => 'Refresh members';
+
+  @override
+  String get channelMembersUnavailable => 'This channel is not available.';
+
+  @override
   String get actionSheetOptionSubscribe => 'Suscribirse';
 
   @override

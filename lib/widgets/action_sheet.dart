@@ -20,6 +20,7 @@ import '../model/narrow.dart';
 import 'actions.dart';
 import 'button.dart';
 import 'color.dart';
+import 'channel_members.dart';
 import 'compose_box.dart';
 import 'content.dart';
 import 'dialog.dart';
@@ -527,6 +528,8 @@ void showChannelActionSheet(BuildContext context, {
         TopicListButton(pageContext: pageContext, channelId: channelId),
       if (!isOnChannelFeed)
         ChannelFeedButton(pageContext: pageContext, channelId: channelId),
+      if (channel != null && store.selfCanViewChannelMembers(channel))
+        ViewChannelMembersButton(channelId: channelId, pageContext: pageContext),
       CopyChannelLinkButton(channelId: channelId, pageContext: pageContext)
     ],
     [
@@ -650,6 +653,24 @@ class ChannelFeedButton extends ActionSheetMenuItemButton {
   void onPressed() {
     Navigator.push(pageContext,
       MessageListPage.buildRoute(context: pageContext, narrow: ChannelNarrow(channelId)));
+  }
+}
+
+class ViewChannelMembersButton extends ActionSheetMenuItemButton {
+  const ViewChannelMembersButton({super.key, required this.channelId, required super.pageContext});
+
+  final int channelId;
+
+  @override
+  IconData get icon => ZulipIcons.two_person;
+
+  @override
+  String label(ZulipLocalizations localizations) => localizations.actionSheetOptionViewMembers;
+
+  @override
+  void onPressed() {
+    Navigator.push(pageContext,
+      ChannelMembersPage.buildRoute(context: pageContext, channelId: channelId));
   }
 }
 

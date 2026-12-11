@@ -297,6 +297,66 @@ abstract class ZulipLocalizations {
   /// **'To upload an image, please grant Zulip additional permissions in Settings.'**
   String get permissionsDeniedCameraAccess;
 
+  /// Channel action-sheet button opening its member list.
+  ///
+  /// In en, this message translates to:
+  /// **'View members'**
+  String get actionSheetOptionViewMembers;
+
+  /// Page title for the list of members of a channel.
+  ///
+  /// In en, this message translates to:
+  /// **'Members of {channelName}'**
+  String channelMembersPageTitle(String channelName);
+
+  /// Hint for searching the channel member list.
+  ///
+  /// In en, this message translates to:
+  /// **'Search members'**
+  String get channelMembersSearchHint;
+
+  /// Number of active members in a channel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 member} other{{count} members}}'**
+  String channelMembersCount(int count);
+
+  /// Empty channel member list.
+  ///
+  /// In en, this message translates to:
+  /// **'This channel has no members.'**
+  String get channelMembersEmpty;
+
+  /// No members match the current search.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching members.'**
+  String get channelMembersNoMatches;
+
+  /// Error while requesting the channel member list.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load channel members.'**
+  String get channelMembersLoadError;
+
+  /// Button retrying a failed channel member request.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get channelMembersRetry;
+
+  /// Tooltip for refreshing a channel member list.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh members'**
+  String get channelMembersRefresh;
+
+  /// Shown when the user cannot access the channel member list.
+  ///
+  /// In en, this message translates to:
+  /// **'This channel is not available.'**
+  String get channelMembersUnavailable;
+
   /// Label in the channel action sheet for subscribing to the channel.
   ///
   /// In en, this message translates to:

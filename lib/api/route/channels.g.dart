@@ -8,6 +8,18 @@ part of 'channels.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+GetSubscribersResult _$GetSubscribersResultFromJson(
+  Map<String, dynamic> json,
+) => GetSubscribersResult(
+  subscribers: (json['subscribers'] as List<dynamic>)
+      .map((e) => (e as num).toInt())
+      .toList(),
+);
+
+Map<String, dynamic> _$GetSubscribersResultToJson(
+  GetSubscribersResult instance,
+) => <String, dynamic>{'subscribers': instance.subscribers};
+
 GetChannelTopicsResult _$GetChannelTopicsResultFromJson(
   Map<String, dynamic> json,
 ) => GetChannelTopicsResult(
