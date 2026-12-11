@@ -1,5 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_checks/flutter_checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,6 +23,12 @@ const kTextScaleFactors = <double>[
 
 void main() {
   TestZulipBinding.ensureInitialized();
+
+  test('loadEmojiFont loads the bundled font on Android', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await check(loadEmojiFont()).completes();
+  });
 
   group('zulipTypography', () {
     Future<Typography> getZulipTypography(WidgetTester tester, {
