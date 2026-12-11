@@ -10,6 +10,30 @@ import 'events_checks.dart';
 import 'model_checks.dart';
 
 void main() {
+  test('simplified presence event supports multiple users', () {
+    final json = <String, dynamic>{'id': 1, 'type': 'presence', 'presences': {
+      '42': {'active_timestamp': 1000, 'idle_timestamp': 900},
+      '43': {'active_timestamp': 800, 'idle_timestamp': 1000},
+    }};
+    final event = Event.fromJson(json) as SimplifiedPresenceEvent;
+    check(event.presences.keys).deepEquals([42, 43]);
+    check(event.presences[42]!.activeTimestamp).equals(1000);
+    check(event).jsonEquals(json);
+  });
+
+  test('legacy presence event accepts fractional server timestamps', () {
+    final json = <String, dynamic>{'id': 1, 'type': 'presence', 'user_id': 42,
+      'server_timestamp': 1000.5, 'presence': {'website': {
+        'client': 'website', 'status': 'active', 'timestamp': 1000, 'pushable': false,
+      }}};
+    final event = Event.fromJson(json) as LegacyPresenceEvent;
+    check(event.userId).equals(42);
+    check(event.serverTimestamp).equals(1000.5);
+    check(event).jsonEquals(json);
+    json['server_timestamp'] = 1000;
+    check((Event.fromJson(json) as LegacyPresenceEvent).serverTimestamp).equals(1000.0);
+  });
+
   test('user_settings: all known settings have event handling', () {
     final dataClassFieldNames = UserSettings.debugKnownNames;
     final enumNames = UserSettingName.values.map((n) => n.name);

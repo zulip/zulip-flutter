@@ -1081,9 +1081,8 @@ class PerAccountStore extends PerAccountStoreBase with
         typingStatus.handleTypingEvent(event);
 
       case PresenceEvent():
-        assert(debugLog("server event: presence ${event.userId}"));
-        // TODO(#1618) handle
-        break;
+        assert(debugLog('server event: presence'));
+        presence.handlePresenceEvent(event);
 
       case ReactionEvent():
         assert(debugLog("server event: reaction/${event.op}"));

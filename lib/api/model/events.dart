@@ -1673,32 +1673,51 @@ enum TypingOp {
 ///
 /// See:
 ///   https://zulip.com/api/get-events#presence
-@JsonSerializable(fieldRename: FieldRename.snake)
-class PresenceEvent extends Event {
+sealed class PresenceEvent extends Event {
+  PresenceEvent({required super.id});
+
   @override
   @JsonKey(includeToJson: true)
   String get type => 'presence';
 
-  final int userId;
-  // final String email; // deprecated; ignore
-  final int serverTimestamp;
-  final Map<String, PerClientPresence> presence;
+  factory PresenceEvent.fromJson(Map<String, dynamic> json) =>
+    json.containsKey('presences')
+      ? SimplifiedPresenceEvent.fromJson(json)
+      : LegacyPresenceEvent.fromJson(json);
+}
 
-  PresenceEvent({
+@JsonSerializable(fieldRename: FieldRename.snake)
+class SimplifiedPresenceEvent extends PresenceEvent {
+  SimplifiedPresenceEvent({required super.id, required this.presences});
+
+  final Map<int, PerUserPresence> presences;
+
+  factory SimplifiedPresenceEvent.fromJson(Map<String, dynamic> json) => _$SimplifiedPresenceEventFromJson(json);
+
+  @override
+  Map<String, dynamic> toJson() => _$SimplifiedPresenceEventToJson(this);
+}
+
+@JsonSerializable(fieldRename: FieldRename.snake)
+class LegacyPresenceEvent extends PresenceEvent {
+  LegacyPresenceEvent({
     required super.id,
     required this.userId,
     required this.serverTimestamp,
     required this.presence,
   });
 
-  factory PresenceEvent.fromJson(Map<String, dynamic> json) =>
-    _$PresenceEventFromJson(json);
+  final int userId;
+  final double serverTimestamp;
+  final Map<String, PerClientPresence> presence;
+
+  factory LegacyPresenceEvent.fromJson(Map<String, dynamic> json) => _$LegacyPresenceEventFromJson(json);
 
   @override
-  Map<String, dynamic> toJson() => _$PresenceEventToJson(this);
+  Map<String, dynamic> toJson() => _$LegacyPresenceEventToJson(this);
 }
 
-/// A value in [PresenceEvent.presence].
+/// A value in [LegacyPresenceEvent.presence].
 ///
 /// The "per client" name follows the event's structure,
 /// but that structure is already an API wart; see the doc's "Changes" note
@@ -1708,10 +1727,9 @@ class PresenceEvent extends Event {
 /// > Starting with Zulip 7.0 (feature level 178), this will always be "website"
 /// > as the server no longer stores which client submitted presence updates.
 ///
-/// This will probably be deprecated in favor of a form like [PerUserPresence].
-/// See #1611 and discussion:
+/// Used on servers before simplified presence events (feature level 419).
+/// See discussion:
 ///   https://chat.zulip.org/#narrow/channel/378-api-design/topic/presence.20rewrite/near/2200812
-// TODO(#1611) update comment about #1611
 @JsonSerializable(fieldRename: FieldRename.snake)
 class PerClientPresence {
   final String client; // always "website" (on 7.0+, so on all supported servers)

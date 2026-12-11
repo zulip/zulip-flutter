@@ -1091,25 +1091,46 @@ Map<String, dynamic> _$TypingEventToJson(TypingEvent instance) =>
 
 const _$TypingOpEnumMap = {TypingOp.start: 'start', TypingOp.stop: 'stop'};
 
-PresenceEvent _$PresenceEventFromJson(Map<String, dynamic> json) =>
-    PresenceEvent(
+SimplifiedPresenceEvent _$SimplifiedPresenceEventFromJson(
+  Map<String, dynamic> json,
+) => SimplifiedPresenceEvent(
+  id: (json['id'] as num).toInt(),
+  presences: (json['presences'] as Map<String, dynamic>).map(
+    (k, e) => MapEntry(
+      int.parse(k),
+      PerUserPresence.fromJson(e as Map<String, dynamic>),
+    ),
+  ),
+);
+
+Map<String, dynamic> _$SimplifiedPresenceEventToJson(
+  SimplifiedPresenceEvent instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'type': instance.type,
+  'presences': instance.presences.map((k, e) => MapEntry(k.toString(), e)),
+};
+
+LegacyPresenceEvent _$LegacyPresenceEventFromJson(Map<String, dynamic> json) =>
+    LegacyPresenceEvent(
       id: (json['id'] as num).toInt(),
       userId: (json['user_id'] as num).toInt(),
-      serverTimestamp: (json['server_timestamp'] as num).toInt(),
+      serverTimestamp: (json['server_timestamp'] as num).toDouble(),
       presence: (json['presence'] as Map<String, dynamic>).map(
         (k, e) =>
             MapEntry(k, PerClientPresence.fromJson(e as Map<String, dynamic>)),
       ),
     );
 
-Map<String, dynamic> _$PresenceEventToJson(PresenceEvent instance) =>
-    <String, dynamic>{
-      'id': instance.id,
-      'type': instance.type,
-      'user_id': instance.userId,
-      'server_timestamp': instance.serverTimestamp,
-      'presence': instance.presence,
-    };
+Map<String, dynamic> _$LegacyPresenceEventToJson(
+  LegacyPresenceEvent instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'type': instance.type,
+  'user_id': instance.userId,
+  'server_timestamp': instance.serverTimestamp,
+  'presence': instance.presence,
+};
 
 PerClientPresence _$PerClientPresenceFromJson(Map<String, dynamic> json) =>
     PerClientPresence(

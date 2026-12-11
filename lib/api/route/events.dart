@@ -42,6 +42,7 @@ Future<InitialSnapshot> registerQueue(ApiConnection connection, {
       'include_deactivated_groups': true,
       'empty_topic_name': true,
       'individual_emoji_changes': true,
+      'simplified_presence_events': true,
     },
   });
 }

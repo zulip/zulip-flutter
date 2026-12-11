@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -20,9 +21,11 @@ class Presence extends HasRealmStore with ChangeNotifier {
   Presence({
     required super.realm,
     required Map<int, PerUserPresence> initial,
-  }) : _map = initial;
+  }) : _map = Map.of(initial);
 
   Map<int, PerUserPresence> _map;
+  int _eventSequence = 0;
+  final Map<int, int> _eventSequenceByUser = {};
 
   // TODO: Observe ZulipBinding.appLifecycleStateChanges instead, so that
   //   this logic can run (and be tested) without a widgets binding.
@@ -63,6 +66,7 @@ class Presence extends HasRealmStore with ChangeNotifier {
     required bool pingOnly,
   }) async {
     if (realmPresenceDisabled) return;
+    final eventSequenceBeforeRequest = _eventSequence;
 
     final UpdatePresenceResult result;
     switch (appLifecycleState) {
@@ -97,8 +101,9 @@ class Presence extends HasRealmStore with ChangeNotifier {
           status: PresenceStatus.active,
           newUserInput: false);
     }
+    if (_disposed) return;
     if (!pingOnly) {
-      _handlePresenceResponse(result.presences!);
+      _handlePresenceResponse(result.presences!, eventSequenceBeforeRequest: eventSequenceBeforeRequest);
     }
   }
 
@@ -130,10 +135,26 @@ class Presence extends HasRealmStore with ChangeNotifier {
     _handlePresenceResponse(presences);
   }
 
-  void _handlePresenceResponse(Map<int, PerUserPresence> presences) {
-    _map = presences;
+  void _handlePresenceResponse(Map<int, PerUserPresence> presences, {
+    int eventSequenceBeforeRequest = 0,
+  }) {
+    final updated = Map<int, PerUserPresence>.of(presences);
+    // An event received while polling is newer than the response snapshot.
+    for (final entry in _eventSequenceByUser.entries) {
+      if (entry.value <= eventSequenceBeforeRequest) continue;
+      final eventPresence = _map[entry.key];
+      if (eventPresence == null) continue;
+      updated[entry.key] = _mergePresence(updated[entry.key], eventPresence);
+    }
+    _map = updated;
+    _eventSequenceByUser.clear();
     notifyListeners();
   }
+
+  static PerUserPresence _mergePresence(PerUserPresence? previous, PerUserPresence incoming) =>
+    PerUserPresence(
+      activeTimestamp: max(previous?.activeTimestamp ?? 0, incoming.activeTimestamp),
+      idleTimestamp: max(previous?.idleTimestamp ?? 0, incoming.idleTimestamp));
 
   /// The [PresenceStatus] for [userId], or null if the user is offline.
   PresenceStatus? presenceStatusForUser(int userId, {required DateTime utcNow}) {
@@ -180,7 +201,31 @@ class Presence extends HasRealmStore with ChangeNotifier {
   }
 
   void handlePresenceEvent(PresenceEvent event) {
-    // TODO(#1618)
+    if (realmPresenceDisabled) return;
+    final Map<int, PerUserPresence> updates;
+    switch (event) {
+      case SimplifiedPresenceEvent():
+        updates = event.presences;
+      case LegacyPresenceEvent():
+        final presence = event.presence['website'];
+        if (presence == null) return;
+        updates = {event.userId: PerUserPresence(
+          activeTimestamp: presence.status == PresenceStatus.active ? presence.timestamp : 0,
+          idleTimestamp: presence.status == PresenceStatus.idle ? presence.timestamp : 0)};
+    }
+    var changed = false;
+    for (final entry in updates.entries) {
+      final previous = _map[entry.key];
+      final updated = _mergePresence(previous, entry.value);
+      if (previous?.activeTimestamp == updated.activeTimestamp
+          && previous?.idleTimestamp == updated.idleTimestamp) {
+        continue;
+      }
+      _map[entry.key] = updated;
+      _eventSequenceByUser[entry.key] = ++_eventSequence;
+      changed = true;
+    }
+    if (changed) notifyListeners();
   }
 
   /// In debug mode, controls whether presence requests are made.
