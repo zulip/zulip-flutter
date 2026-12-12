@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:zulip/api/model/model.dart';
 import 'package:zulip/api/notifications.dart';
+import 'package:zulip/generated/l10n/zulip_localizations_en.dart';
 import 'package:zulip/host/android_notifications.dart';
 import 'package:zulip/model/binding.dart';
 import 'package:zulip/model/localizations.dart';
@@ -323,6 +324,65 @@ void main() {
         ..lightsEnabled.equals(true)
         ..vibrationPattern.isNotNull().deepEquals(
             AndroidNotificationChannelManager.kVibrationPattern);
+    });
+
+    test('uses localized channel name when creating channel', () async {
+      addTearDown(testBinding.reset);
+      final origLocalizations = GlobalLocalizations.zulipLocalizations;
+      addTearDown(() => GlobalLocalizations.zulipLocalizations = origLocalizations);
+      GlobalLocalizations.zulipLocalizations =
+        _FakeZulipLocalizations(notifChannelName: 'Nachrichten');
+
+      await AndroidNotificationChannelManager.ensureChannel();
+      check(testBinding.androidNotificationHost.takeCreatedChannels()).single
+        ..id.equals(AndroidNotificationChannelManager.kChannelId)
+        ..name.equals('Nachrichten');
+    });
+
+    test('updateChannelName updates existing channel name and preserves settings', () async {
+      addTearDown(testBinding.reset);
+      final origLocalizations = GlobalLocalizations.zulipLocalizations;
+      addTearDown(() => GlobalLocalizations.zulipLocalizations = origLocalizations);
+
+      await testBinding.androidNotificationHost.createNotificationChannel(
+        NotificationChannel(
+          id: AndroidNotificationChannelManager.kChannelId,
+          name: 'Messages',
+          importance: NotificationImportance.high,
+          lightsEnabled: true,
+          soundUrl: 'content://media/external/audio/media/1',
+          vibrationPattern: AndroidNotificationChannelManager.kVibrationPattern));
+      check(testBinding.androidNotificationHost.takeCreatedChannels())
+        .length.equals(1);
+
+      GlobalLocalizations.zulipLocalizations =
+        _FakeZulipLocalizations(notifChannelName: 'Nachrichten');
+
+      await AndroidNotificationChannelManager.updateChannelName();
+      check(testBinding.androidNotificationHost.takeCreatedChannels()).single
+        ..id.equals(AndroidNotificationChannelManager.kChannelId)
+        ..name.equals('Nachrichten')
+        ..importance.equals(NotificationImportance.high)
+        ..lightsEnabled.equals(true)
+        ..soundUrl.equals('content://media/external/audio/media/1')
+        ..vibrationPattern.isNotNull().deepEquals(
+            AndroidNotificationChannelManager.kVibrationPattern);
+    });
+
+    test('updateChannelName does nothing if name already matches or channel missing', () async {
+      addTearDown(testBinding.reset);
+
+      // Channel does not exist yet.
+      await AndroidNotificationChannelManager.updateChannelName();
+      check(testBinding.androidNotificationHost.takeCreatedChannels()).isEmpty();
+
+      // Channel exists with matching name.
+      await AndroidNotificationChannelManager.ensureChannel();
+      check(testBinding.androidNotificationHost.takeCreatedChannels())
+        .length.equals(1);
+
+      await AndroidNotificationChannelManager.updateChannelName();
+      check(testBinding.androidNotificationHost.takeCreatedChannels()).isEmpty();
     });
   });
 
@@ -1436,4 +1496,12 @@ extension on Subject<StatusBarNotification> {
   Subject<int> get id => has((x) => x.id, 'id');
   Subject<Notification> get notification => has((x) => x.notification, 'notification');
   Subject<String> get tag => has((x) => x.tag, 'tag');
+}
+
+
+class _FakeZulipLocalizations extends ZulipLocalizationsEn {
+  _FakeZulipLocalizations({required this.notifChannelName});
+
+  @override
+  final String notifChannelName;
 }

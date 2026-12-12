@@ -201,11 +201,44 @@ class AndroidNotificationChannelManager {
 
     await _androidHost.createNotificationChannel(NotificationChannel(
       id: kChannelId,
-      name: 'Messages', // TODO(#1284)
+      name: GlobalLocalizations.zulipLocalizations.notifChannelName,
       importance: NotificationImportance.high,
       lightsEnabled: true,
       soundUrl: defaultSoundUrl,
       vibrationPattern: kVibrationPattern,
+    ));
+  }
+
+  /// Update the notification channel's name to match the current locale,
+  /// if the channel already exists and its name differs.
+  ///
+  /// Does nothing if the channel does not exist yet (in which case
+  /// [ensureChannel] will create it with the localized name).
+  static Future<void> updateChannelName() async {
+    assert(defaultTargetPlatform == TargetPlatform.android);
+    final desiredName = GlobalLocalizations.zulipLocalizations.notifChannelName;
+    final channels = await _androidHost.getNotificationChannels();
+    NotificationChannel? existingChannel;
+    for (final channel in channels) {
+      if (channel.id == kChannelId) {
+        existingChannel = channel;
+        break;
+      }
+    }
+    if (existingChannel == null || existingChannel.name == desiredName) {
+      return;
+    }
+
+    // Calling createNotificationChannel on an existing channel updates its
+    // name while Android preserves the user's sound, vibration, and importance
+    // preferences.
+    await _androidHost.createNotificationChannel(NotificationChannel(
+      id: kChannelId,
+      name: desiredName,
+      importance: existingChannel.importance,
+      lightsEnabled: existingChannel.lightsEnabled,
+      soundUrl: existingChannel.soundUrl,
+      vibrationPattern: existingChannel.vibrationPattern,
     ));
   }
 }

@@ -2117,6 +2117,12 @@ abstract class ZulipLocalizations {
   /// **'You'**
   String get notifSelfUser;
 
+  /// Name of the Android notification channel for message notifications, shown in the system notification settings for the app.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get notifChannelName;
+
   /// Display name for the user themself, to show on an emoji reaction added by the user.
   ///
   /// In en, this message translates to:

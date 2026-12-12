@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zulip/host/android_notifications.dart';
 import 'package:zulip/log.dart';
 import 'package:zulip/model/actions.dart';
 import 'package:zulip/model/database.dart';
+import 'package:zulip/notifications/android_display.dart';
 import 'package:zulip/widgets/app.dart';
 import 'package:zulip/widgets/home.dart';
 import 'package:zulip/widgets/page.dart';
@@ -550,5 +552,49 @@ void main() {
       await tester.pump();
       checkErrorDialog(tester, expectedTitle: title, expectedMessage: message);
     });
+  });
+
+  group('ZulipApp Android notification channel name', () {
+    testWidgets('updates outdated channel name on Android', (tester) async {
+      addTearDown(testBinding.reset);
+
+      await testBinding.androidNotificationHost.createNotificationChannel(
+        NotificationChannel(
+          id: AndroidNotificationChannelManager.kChannelId,
+          name: 'Outdated',
+          importance: NotificationImportance.high,
+          lightsEnabled: true,
+          vibrationPattern: AndroidNotificationChannelManager.kVibrationPattern));
+      check(testBinding.androidNotificationHost.takeCreatedChannels())
+        .length.equals(1);
+
+      await tester.pumpWidget(const ZulipApp());
+      await tester.pump();
+      await tester.pump();
+
+      check(testBinding.androidNotificationHost.takeCreatedChannels()).single
+        ..has((c) => c.id, 'id').equals(AndroidNotificationChannelManager.kChannelId)
+        ..has((c) => c.name, 'name').equals('Messages');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('does not update notification channel on iOS', (tester) async {
+      addTearDown(testBinding.reset);
+
+      await testBinding.androidNotificationHost.createNotificationChannel(
+        NotificationChannel(
+          id: AndroidNotificationChannelManager.kChannelId,
+          name: 'Outdated',
+          importance: NotificationImportance.high,
+          lightsEnabled: true,
+          vibrationPattern: AndroidNotificationChannelManager.kVibrationPattern));
+      check(testBinding.androidNotificationHost.takeCreatedChannels())
+        .length.equals(1);
+
+      await tester.pumpWidget(const ZulipApp());
+      await tester.pump();
+      await tester.pump();
+
+      check(testBinding.androidNotificationHost.takeCreatedChannels()).isEmpty();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 }

@@ -1452,6 +1452,10 @@
   "@notifSelfUser": {
     "description": "Display name for the user themself, to show after replying in an Android notification"
   },
+  "notifChannelName": "Messages",
+  "@notifChannelName": {
+    "description": "Name of the Android notification channel for message notifications, shown in the system notification settings for the app."
+  },
   "reactedEmojiSelfUser": "You",
   "@reactedEmojiSelfUser": {
     "description": "Display name for the user themself, to show on an emoji reaction added by the user."

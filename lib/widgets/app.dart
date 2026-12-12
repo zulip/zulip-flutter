@@ -9,6 +9,7 @@ import '../log.dart';
 import '../model/actions.dart';
 import '../model/localizations.dart';
 import '../model/store.dart';
+import '../notifications/android_display.dart';
 import 'about_zulip.dart';
 import 'dialog.dart';
 import 'home.dart';
@@ -168,6 +169,7 @@ class ZulipApp extends StatefulWidget {
 
 class _ZulipAppState extends State<ZulipApp> with WidgetsBindingObserver {
   final _navStackTracker = _TrackNavigationStack();
+  String? _lastNotifChannelName;
 
   @override
   void initState() {
@@ -258,7 +260,13 @@ class _ZulipAppState extends State<ZulipApp> with WidgetsBindingObserver {
               SchedulerBinding.instance.addPostFrameCallback(
                 (_) => widget._declareReady());
             }
-            GlobalLocalizations.zulipLocalizations = ZulipLocalizations.of(context);
+            final zulipLocalizations = ZulipLocalizations.of(context);
+            GlobalLocalizations.zulipLocalizations = zulipLocalizations;
+            if (defaultTargetPlatform == TargetPlatform.android
+                && _lastNotifChannelName != zulipLocalizations.notifChannelName) {
+              _lastNotifChannelName = zulipLocalizations.notifChannelName;
+              unawaited(AndroidNotificationChannelManager.updateChannelName());
+            }
             return child!;
           },
 

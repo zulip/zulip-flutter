@@ -1216,6 +1216,9 @@ class ZulipLocalizationsSv extends ZulipLocalizations {
   String get notifSelfUser => 'You';
 
   @override
+  String get notifChannelName => 'Messages';
+
+  @override
   String get reactedEmojiSelfUser => 'You';
 
   @override
