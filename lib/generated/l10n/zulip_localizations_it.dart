@@ -10,6 +10,15 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
   ZulipLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
+  String get inboxFilterUnmuted => 'Unmuted topics';
+
+  @override
+  String get inboxFilterAll => 'All topics';
+
+  @override
+  String get inboxFilterFollowed => 'Followed topics';
+
+  @override
   String get aboutPageTitle => 'Su Zulip';
 
   @override

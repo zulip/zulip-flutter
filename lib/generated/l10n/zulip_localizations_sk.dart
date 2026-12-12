@@ -10,6 +10,15 @@ class ZulipLocalizationsSk extends ZulipLocalizations {
   ZulipLocalizationsSk([String locale = 'sk']) : super(locale);
 
   @override
+  String get inboxFilterUnmuted => 'Unmuted topics';
+
+  @override
+  String get inboxFilterAll => 'All topics';
+
+  @override
+  String get inboxFilterFollowed => 'Followed topics';
+
+  @override
   String get aboutPageTitle => 'O Zulipe';
 
   @override

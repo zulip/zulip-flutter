@@ -98,6 +98,62 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> selectFilter(WidgetTester tester, String current, String next) async {
+    await tester.tap(find.widgetWithText(TextButton, current));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, next));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('topic filters include muted topics and isolate followed topics', (tester) async {
+    final channel = eg.stream();
+    await setupPage(tester, streams: [channel], subscriptions: [eg.subscription(channel)],
+      users: [eg.selfUser, eg.otherUser],
+      unreadMessages: [
+        eg.dmMessage(from: eg.otherUser, to: [eg.selfUser], flags: []),
+        eg.streamMessage(stream: channel, topic: 'ordinary'),
+        eg.streamMessage(stream: channel, topic: 'muted'),
+        eg.streamMessage(stream: channel, topic: 'followed'),
+      ]);
+    await store.setUserTopic(channel, 'muted', UserTopicVisibilityPolicy.muted);
+    await store.setUserTopic(channel, 'followed', UserTopicVisibilityPolicy.followed);
+    await tester.pump();
+    check(find.text('ordinary')).findsOne();
+    check(find.text('muted')).findsNothing();
+    check(find.text('followed')).findsOne();
+
+    await selectFilter(tester, 'Unmuted topics', 'All topics');
+    check(find.text('muted')).findsOne();
+    await selectFilter(tester, 'All topics', 'Followed topics');
+    check(find.text('ordinary')).findsNothing();
+    check(find.text('muted')).findsNothing();
+    check(find.text('followed')).findsOne();
+    check(find.byType(InboxDmItem)).findsOne();
+
+    // Visibility changes must update the active filter immediately.
+    await store.setUserTopic(channel, 'ordinary', UserTopicVisibilityPolicy.followed);
+    await tester.pump();
+    check(find.text('ordinary')).findsOne();
+    await selectFilter(tester, 'Followed topics', 'Unmuted topics');
+    check(find.text('ordinary')).findsOne();
+    check(find.text('muted')).findsNothing();
+  });
+
+  testWidgets('filter remains available when a muted channel has no visible topics', (tester) async {
+    final channel = eg.stream();
+    await setupPage(tester, streams: [channel],
+      subscriptions: [eg.subscription(channel, isMuted: true)],
+      unreadMessages: [eg.streamMessage(stream: channel, topic: 'hidden')]);
+    check(find.text('hidden')).findsNothing();
+    await selectFilter(tester, 'Unmuted topics', 'All topics');
+    check(find.text('hidden')).findsOne();
+    await selectFilter(tester, 'All topics', 'Followed topics');
+    check(find.text('hidden')).findsNothing();
+    await store.setUserTopic(channel, 'hidden', UserTopicVisibilityPolicy.followed);
+    await tester.pump();
+    check(find.text('hidden')).findsOne();
+  });
+
   List<StreamMessage> generateStreamMessages({
     required ZulipStream stream,
     required int count,
@@ -400,6 +456,9 @@ void main() {
       });
 
       testWidgets('DMs, pinned, folders in order, other', (tester) async {
+        // Keep every folder header in view below the topic filter.
+        await tester.binding.setSurfaceSize(const Size(800, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
         final folder1 = eg.channelFolder(name: 'Zebra', order: 0);
         final folder2 = eg.channelFolder(name: 'Alpha', order: 1);
         final pinned = eg.stream();

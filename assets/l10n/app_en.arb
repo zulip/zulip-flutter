@@ -1,4 +1,10 @@
 {
+  "inboxFilterUnmuted": "Unmuted topics",
+  "@inboxFilterUnmuted": {"description": "Inbox filter showing topics that are not muted."},
+  "inboxFilterAll": "All topics",
+  "@inboxFilterAll": {"description": "Inbox filter including muted topics."},
+  "inboxFilterFollowed": "Followed topics",
+  "@inboxFilterFollowed": {"description": "Inbox filter showing only topics the user follows."},
   "aboutPageTitle": "About Zulip",
   "@aboutPageTitle": {
     "description": "Title for About Zulip page."
