@@ -10,6 +10,15 @@ class ZulipLocalizationsUk extends ZulipLocalizations {
   ZulipLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get inboxFilterUnmuted => 'Unmuted topics';
+
+  @override
+  String get inboxFilterAll => 'All topics';
+
+  @override
+  String get inboxFilterFollowed => 'Followed topics';
+
+  @override
   String get aboutPageTitle => 'Про Zulip';
 
   @override

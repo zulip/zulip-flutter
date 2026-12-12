@@ -159,6 +159,24 @@ abstract class ZulipLocalizations {
     ),
   ];
 
+  /// Inbox filter showing topics that are not muted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmuted topics'**
+  String get inboxFilterUnmuted;
+
+  /// Inbox filter including muted topics.
+  ///
+  /// In en, this message translates to:
+  /// **'All topics'**
+  String get inboxFilterAll;
+
+  /// Inbox filter showing only topics the user follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed topics'**
+  String get inboxFilterFollowed;
+
   /// Title for About Zulip page.
   ///
   /// In en, this message translates to:

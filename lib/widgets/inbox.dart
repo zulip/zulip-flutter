@@ -18,6 +18,8 @@ import 'text.dart';
 import 'theme.dart';
 import 'counter_badge.dart';
 
+enum _InboxTopicFilter { unmuted, all, followed }
+
 class InboxPageBody extends StatefulWidget {
   const InboxPageBody({super.key});
 
@@ -36,6 +38,8 @@ abstract class InboxPageState extends State<InboxPageBody> {
 }
 
 class _InboxPageState extends State<InboxPageBody> with PerAccountStoreAwareStateMixin<InboxPageBody> implements InboxPageState{
+  _InboxTopicFilter _topicFilter = _InboxTopicFilter.unmuted;
+
   Unreads? unreadsModel;
   RecentDmConversationsView? recentDmConversationsModel;
 
@@ -100,6 +104,30 @@ class _InboxPageState extends State<InboxPageBody> with PerAccountStoreAwareStat
 
   @override
   Widget build(BuildContext context) {
+    final labels = {
+      _InboxTopicFilter.unmuted: ZulipLocalizations.of(context).inboxFilterUnmuted,
+      _InboxTopicFilter.all: ZulipLocalizations.of(context).inboxFilterAll,
+      _InboxTopicFilter.followed: ZulipLocalizations.of(context).inboxFilterFollowed,
+    };
+    return Column(children: [
+      Align(alignment: AlignmentDirectional.centerEnd,
+        child: MenuAnchor(
+          menuChildren: [
+            for (final filter in _InboxTopicFilter.values)
+              MenuItemButton(
+                leadingIcon: _topicFilter == filter ? const Icon(ZulipIcons.check) : null,
+                onPressed: () => setState(() => _topicFilter = filter),
+                child: Text(labels[filter]!)),
+          ],
+          builder: (context, controller, child) => TextButton.icon(
+            onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+            icon: const Icon(ZulipIcons.chevron_down),
+            label: Text(labels[_topicFilter]!)))),
+      Expanded(child: _buildInbox(context)),
+    ]);
+  }
+
+  Widget _buildInbox(BuildContext context) {
     final zulipLocalizations = ZulipLocalizations.of(context);
     final store = PerAccountStoreWidget.of(context);
     final subscriptions = store.subscriptions;
@@ -145,7 +173,13 @@ class _InboxPageState extends State<InboxPageBody> with PerAccountStoreAwareStat
       int countInStream = 0;
       bool streamHasMention = false;
       for (final MapEntry(key: topic, value: messageIds) in topics.entries) {
-        if (!store.isTopicVisible(streamId, topic)) continue;
+        final include = switch (_topicFilter) {
+          _InboxTopicFilter.all => true,
+          _InboxTopicFilter.unmuted => store.isTopicVisible(streamId, topic),
+          _InboxTopicFilter.followed => store.topicVisibilityPolicy(streamId, topic)
+            == UserTopicVisibilityPolicy.followed,
+        };
+        if (!include) continue;
         final countInTopic = messageIds.length;
         final hasMention = messageIds.any((messageId) => unreadsModel!.mentions.contains(messageId));
         topicItems.add(InboxChannelSectionTopicData(
