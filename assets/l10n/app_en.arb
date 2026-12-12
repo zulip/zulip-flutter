@@ -1570,6 +1570,16 @@
   "@navBarMenuLabel": {
     "description": "Label for the Menu button on the bottom navigation bar."
   },
+  "messageReminderLabel": "Reminder set for {time}",
+  "@messageReminderLabel": {
+    "description": "Annotation on a message with a pending reminder. The placeholder is its scheduled date and time.",
+    "placeholders": {"time": {"type": "String", "example": "Jan 15, 2027 9:00 AM"}}
+  },
+  "messageReminderFailedLabel": "Reminder delivery failed (scheduled for {time})",
+  "@messageReminderFailedLabel": {
+    "description": "Annotation on a message whose scheduled reminder failed to be delivered. The placeholder is its scheduled date and time.",
+    "placeholders": {"time": {"type": "String", "example": "Jan 15, 2027 9:00 AM"}}
+  },
   "messageIsEditedLabel": "EDITED",
   "@messageIsEditedLabel": {
     "description": "Label for an edited message. (Use ALL CAPS for cased alphabets: Latin, Greek, Cyrillic, etc.)"

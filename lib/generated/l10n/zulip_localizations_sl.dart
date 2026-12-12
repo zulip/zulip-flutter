@@ -1346,6 +1346,16 @@ class ZulipLocalizationsSl extends ZulipLocalizations {
   String get navBarMenuLabel => 'Menu';
 
   @override
+  String messageReminderLabel(String time) {
+    return 'Reminder set for $time';
+  }
+
+  @override
+  String messageReminderFailedLabel(String time) {
+    return 'Reminder delivery failed (scheduled for $time)';
+  }
+
+  @override
   String get messageIsEditedLabel => 'UREJENO';
 
   @override

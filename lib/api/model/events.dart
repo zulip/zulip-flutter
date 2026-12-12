@@ -57,6 +57,12 @@ sealed class Event {
           case 'update': return RealmUserUpdateEvent.fromJson(json);
           default: return UnexpectedEvent.fromJson(json);
         }
+      case 'reminders':
+        switch (json['op'] as String) {
+          case 'add': return RemindersAddEvent.fromJson(json);
+          case 'remove': return RemindersRemoveEvent.fromJson(json);
+          default: return UnexpectedEvent.fromJson(json);
+        }
       case 'saved_snippets':
         switch (json['op'] as String) {
           case 'add': return SavedSnippetsAddEvent.fromJson(json);
@@ -110,6 +116,49 @@ sealed class Event {
   }
 
   Map<String, dynamic> toJson();
+}
+
+/// A Zulip reminder event: https://zulip.com/api/get-events#reminders-add
+sealed class RemindersEvent extends Event {
+  RemindersEvent({required super.id});
+
+  @override
+  @JsonKey(includeToJson: true)
+  String get type => 'reminders';
+
+  String get op;
+}
+
+@JsonSerializable(fieldRename: FieldRename.snake)
+class RemindersAddEvent extends RemindersEvent {
+  RemindersAddEvent({required super.id, required this.reminders});
+
+  @override
+  @JsonKey(includeToJson: true)
+  String get op => 'add';
+
+  final List<Reminder> reminders;
+
+  factory RemindersAddEvent.fromJson(Map<String, dynamic> json) => _$RemindersAddEventFromJson(json);
+
+  @override
+  Map<String, dynamic> toJson() => _$RemindersAddEventToJson(this);
+}
+
+@JsonSerializable(fieldRename: FieldRename.snake)
+class RemindersRemoveEvent extends RemindersEvent {
+  RemindersRemoveEvent({required super.id, required this.reminderId});
+
+  @override
+  @JsonKey(includeToJson: true)
+  String get op => 'remove';
+
+  final int reminderId;
+
+  factory RemindersRemoveEvent.fromJson(Map<String, dynamic> json) => _$RemindersRemoveEventFromJson(json);
+
+  @override
+  Map<String, dynamic> toJson() => _$RemindersRemoveEventToJson(this);
 }
 
 /// A Zulip event of a type this client doesn't know about.

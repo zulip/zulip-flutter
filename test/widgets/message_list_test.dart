@@ -73,6 +73,7 @@ void main() {
     List<Subscription>? subscriptions,
     UnreadMessagesSnapshot? unreadMsgs,
     List<int>? starredMessages,
+    List<Reminder>? reminders,
     int? zulipFeatureLevel,
     List<NavigatorObserver> navObservers = const [],
     bool skipAssertAccountExists = false,
@@ -88,7 +89,7 @@ void main() {
       streams: streams,
       subscriptions: subscriptions,
       unreadMsgs: unreadMsgs,
-      starredMessages: starredMessages));
+      starredMessages: starredMessages, reminders: reminders));
     store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
     connection = store.connection as FakeApiConnection;
 
@@ -2339,6 +2340,68 @@ void main() {
               'Jan 10, 2023 12:00')]);
       }
     }
+  });
+
+  group('message reminders', () {
+    final scheduledTime = DateTime(2027, 1, 15, 9).millisecondsSinceEpoch ~/ 1000;
+
+    testWidgets('show initial reminder and distinguish failure', (tester) async {
+      final first = eg.streamMessage();
+      final second = eg.streamMessage();
+      await setupMessageListPage(tester, messages: [first, second], reminders: [
+        eg.reminder(reminderId: 1, reminderTargetMessageId: first.id,
+          scheduledDeliveryTimestamp: scheduledTime),
+        eg.reminder(reminderId: 2, reminderTargetMessageId: second.id,
+          scheduledDeliveryTimestamp: scheduledTime, failed: true),
+      ]);
+      check(find.text('Reminder set for Jan 15, 2027 9:00\u{202F}AM')).findsOne();
+      check(find.text('Reminder delivery failed (scheduled for Jan 15, 2027 9:00\u{202F}AM)')).findsOne();
+      check(find.byIcon(ZulipIcons.clock)).findsExactly(2);
+    });
+
+    testWidgets('update annotation on reminder events', (tester) async {
+      final message = eg.streamMessage();
+      await setupMessageListPage(tester, messages: [message]);
+      check(find.byIcon(ZulipIcons.clock)).findsNothing();
+      await store.handleEvent(RemindersAddEvent(id: 1, reminders: [
+        eg.reminder(reminderTargetMessageId: message.id, scheduledDeliveryTimestamp: scheduledTime),
+      ]));
+      await tester.pump();
+      check(find.text('Reminder set for Jan 15, 2027 9:00\u{202F}AM')).findsOne();
+      await store.handleEvent(RemindersRemoveEvent(id: 2, reminderId: 17));
+      await tester.pump();
+      check(find.byIcon(ZulipIcons.clock)).findsNothing();
+      check(find.text('Reminder set for Jan 15, 2027 9:00\u{202F}AM')).findsNothing();
+    });
+
+    testWidgets('wrap reminder label with large text on a narrow screen', (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(testBinding.reset);
+      await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot());
+      await tester.pumpWidget(TestZulipApp(accountId: eg.selfAccount.id,
+        child: Align(child: SizedBox(width: 260,
+          child: MessageReminderLabel(reminder: eg.reminder(
+            scheduledDeliveryTimestamp: scheduledTime, failed: true))))));
+      await tester.pumpAndSettle();
+      check(find.text('Reminder delivery failed (scheduled for Jan 15, 2027 9:00\u{202F}AM)')).findsOne();
+      check(tester.takeException()).isNull();
+    });
+
+    testWidgets('respect 24-hour time setting', (tester) async {
+      final message = eg.streamMessage();
+      await setupMessageListPage(tester, messages: [message], reminders: [
+        eg.reminder(reminderTargetMessageId: message.id, scheduledDeliveryTimestamp: scheduledTime),
+      ]);
+      await store.handleEvent(UserSettingsUpdateEvent(id: 1,
+        property: UserSettingName.twentyFourHourTime, value: TwentyFourHourTimeMode.twentyFourHour));
+      await tester.pump();
+      check(find.text('Reminder set for Jan 15, 2027 09:00')).findsOne();
+    });
   });
 
   group('MessageWithPossibleSender', () {

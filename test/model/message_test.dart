@@ -64,6 +64,7 @@ void main() {
     ZulipStream? stream,
     bool isChannelSubscribed = true,
     List<int>? starredMessages = const [],
+    List<Reminder>? reminders,
     int? zulipFeatureLevel,
   }) async {
     stream ??= eg.stream(streamId: eg.defaultStreamMessageStreamId);
@@ -72,6 +73,7 @@ void main() {
     store = eg.store(account: selfAccount,
       initialSnapshot: eg.initialSnapshot(
         starredMessages: starredMessages,
+        reminders: reminders,
         zulipFeatureLevel: zulipFeatureLevel));
     await store.addStream(stream);
     if (isChannelSubscribed) {
@@ -119,6 +121,60 @@ void main() {
     await store.addMessages(messages);
     checkNotified(count: messageList.fetched ? messages.length : 0);
   }
+
+  group('reminders', () {
+    test('load initial reminders before their target messages', () async {
+      final reminder = eg.reminder();
+      await prepare(reminders: [reminder]);
+      check(store.messages).isEmpty();
+      check(store.reminders[42]).identicalTo(reminder);
+    });
+
+    test('add and remove notify the affected message list', () async {
+      final message = eg.streamMessage();
+      await prepare();
+      await prepareMessages([message]);
+      final reminder = eg.reminder(reminderTargetMessageId: message.id);
+      await store.handleEvent(RemindersAddEvent(id: 1, reminders: [reminder]));
+      check(store.reminders[message.id]).identicalTo(reminder);
+      checkNotified(count: 1, storeCount: 1);
+      await store.handleEvent(RemindersRemoveEvent(id: 2, reminderId: reminder.reminderId));
+      check(store.reminders).isEmpty();
+      checkNotified(count: 1, storeCount: 1);
+    });
+
+    test('unknown target does not notify unrelated message lists', () async {
+      await prepare();
+      await prepareMessages([eg.streamMessage(id: 1)]);
+      await store.handleEvent(RemindersAddEvent(id: 1, reminders: [eg.reminder()]));
+      check(store.reminders).length.equals(1);
+      checkNotified(count: 0, storeCount: 1);
+      await store.handleEvent(RemindersRemoveEvent(id: 2, reminderId: 999));
+      checkNotNotified();
+    });
+
+    test('batch add notifies each list once', () async {
+      final messages = [eg.streamMessage(), eg.streamMessage()];
+      await prepare();
+      await prepareMessages(messages);
+      await store.handleEvent(RemindersAddEvent(id: 1, reminders: [
+        for (final (index, message) in messages.indexed)
+          eg.reminder(reminderId: index, reminderTargetMessageId: message.id),
+      ]));
+      check(store.reminders).length.equals(2);
+      checkNotified(count: 1, storeCount: 1);
+    });
+
+    test('removing replaced reminder leaves the newer one', () async {
+      await prepare(reminders: [eg.reminder(reminderId: 1)]);
+      final replacement = eg.reminder(reminderId: 2, failed: true);
+      await store.handleEvent(RemindersAddEvent(id: 1, reminders: [replacement]));
+      checkNotified(count: 0, storeCount: 1);
+      await store.handleEvent(RemindersRemoveEvent(id: 2, reminderId: 1));
+      check(store.reminders[42]).identicalTo(replacement);
+      checkNotNotified();
+    });
+  });
 
   test('dispose cancels pending timers', () => awaitFakeAsync((async) async {
     final stream = eg.stream();

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:checks/checks.dart';
 import 'package:test/scaffolding.dart';
 import 'package:zulip/api/model/initial_snapshot.dart';
@@ -7,6 +9,14 @@ import '../../example_data.dart' as eg;
 import '../../stdlib_checks.dart';
 
 void main() {
+  test('reminders absent on older servers', () {
+    final json = jsonDecode(jsonEncode(eg.initialSnapshot().toJson())) as Map<String, dynamic>;
+    json.remove('reminders');
+    check(InitialSnapshot.fromJson(json).reminders).isNull();
+    json['reminders'] = [eg.reminder().toJson()];
+    check(InitialSnapshot.fromJson(json).reminders).isNotNull().single.jsonEquals(eg.reminder());
+  });
+
   test('UnreadMessagesSnapshot from json recognizes channels as streams', () {
     final snapshot = UnreadMessagesSnapshot.fromJson({
       'count': 1,

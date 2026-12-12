@@ -8,6 +8,38 @@ part of 'events.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
+RemindersAddEvent _$RemindersAddEventFromJson(Map<String, dynamic> json) =>
+    RemindersAddEvent(
+      id: (json['id'] as num).toInt(),
+      reminders: (json['reminders'] as List<dynamic>)
+          .map((e) => Reminder.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+
+Map<String, dynamic> _$RemindersAddEventToJson(RemindersAddEvent instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'type': instance.type,
+      'op': instance.op,
+      'reminders': instance.reminders,
+    };
+
+RemindersRemoveEvent _$RemindersRemoveEventFromJson(
+  Map<String, dynamic> json,
+) => RemindersRemoveEvent(
+  id: (json['id'] as num).toInt(),
+  reminderId: (json['reminder_id'] as num).toInt(),
+);
+
+Map<String, dynamic> _$RemindersRemoveEventToJson(
+  RemindersRemoveEvent instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'type': instance.type,
+  'op': instance.op,
+  'reminder_id': instance.reminderId,
+};
+
 RealmEmojiAddEvent _$RealmEmojiAddEventFromJson(Map<String, dynamic> json) =>
     RealmEmojiAddEvent(
       id: (json['id'] as num).toInt(),

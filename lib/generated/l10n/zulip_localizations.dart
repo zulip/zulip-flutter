@@ -2273,6 +2273,18 @@ abstract class ZulipLocalizations {
   /// **'Menu'**
   String get navBarMenuLabel;
 
+  /// Annotation on a message with a pending reminder. The placeholder is its scheduled date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder set for {time}'**
+  String messageReminderLabel(String time);
+
+  /// Annotation on a message whose scheduled reminder failed to be delivered. The placeholder is its scheduled date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder delivery failed (scheduled for {time})'**
+  String messageReminderFailedLabel(String time);
+
   /// Label for an edited message. (Use ALL CAPS for cased alphabets: Latin, Greek, Cyrillic, etc.)
   ///
   /// In en, this message translates to:
