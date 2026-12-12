@@ -763,8 +763,126 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
-    // TODO test last-vote-removed on selected emoji
-    // TODO test message deleted
+    testWidgets('update votes while the sheet is open', (tester) async {
+      // Regression test for https://github.com/zulip/zulip-flutter/issues/1747.
+      final original = Reaction.fromJson({'user_id': eg.selfUser.userId, ...u1});
+      final added = Reaction.fromJson({'user_id': eg.otherUser.userId, ...u1});
+      final message = eg.streamMessage(reactions: [original]);
+      await setupViewReactionsSheet(tester, message: message, usersExcludingSelf: [eg.otherUser]);
+      await store.handleEvent(eg.reactionEvent(added, ReactionOp.add, message.id));
+      await tester.pump();
+      checkViewReactionsEmojiItem(tester, emojiName: nameOf(u1), expectCount: 2, expectSelected: true);
+      checkUserList(tester, nameOf(u1), [eg.selfUser, eg.otherUser]);
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('keep selection and recover when its last vote disappears', (tester) async {
+      final thumbs = Reaction.fromJson({'user_id': eg.selfUser.userId, ...u1});
+      final tada = Reaction.fromJson({'user_id': eg.otherUser.userId, ...u4});
+      final message = eg.streamMessage(reactions: [thumbs, tada]);
+      await setupViewReactionsSheet(tester, message: message, usersExcludingSelf: [eg.otherUser]);
+      tester.semantics.tap(findViewReactionsEmojiItem(nameOf(u4)));
+      await tester.pump();
+      final anotherThumbs = Reaction.fromJson({'user_id': eg.otherUser.userId, ...u1});
+      await store.handleEvent(eg.reactionEvent(anotherThumbs, ReactionOp.add, message.id));
+      await tester.pump();
+      checkViewReactionsEmojiItem(tester, emojiName: nameOf(u4), expectCount: 1, expectSelected: true);
+      await store.handleEvent(eg.reactionEvent(tada, ReactionOp.remove, message.id));
+      await tester.pump();
+      checkViewReactionsEmojiItem(tester, emojiName: nameOf(u4), expectCount: null, expectSelected: null);
+      checkViewReactionsEmojiItem(tester, emojiName: nameOf(u1), expectCount: 2, expectSelected: true);
+      checkUserList(tester, nameOf(u1), [eg.selfUser, eg.otherUser]);
+      await store.handleEvent(eg.reactionEvent(anotherThumbs, ReactionOp.remove, message.id));
+      await tester.pump();
+      checkUserList(tester, nameOf(u1), [eg.selfUser]);
+      await store.handleEvent(eg.reactionEvent(thumbs, ReactionOp.remove, message.id));
+      await tester.pump();
+      check(find.text('This message has no reactions.')).findsOne();
+      await store.handleEvent(eg.reactionEvent(tada, ReactionOp.add, message.id));
+      await tester.pump();
+      checkViewReactionsEmojiItem(tester, emojiName: nameOf(u4), expectCount: 1, expectSelected: true);
+      checkUserList(tester, nameOf(u4), [eg.otherUser]);
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('clear reactions when the message is deleted', (tester) async {
+      final reaction = Reaction.fromJson({'user_id': eg.selfUser.userId, ...u1});
+      final message = eg.streamMessage(reactions: [reaction]);
+      await setupViewReactionsSheet(tester, message: message);
+      await store.handleEvent(eg.deleteMessageEvent([message]));
+      await tester.pump();
+      check(find.text('This message has no reactions.')).findsOne();
+      check(findViewReactionsTabBar).findsNothing();
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('release message listener when sheet is dismissed', (tester) async {
+      final reaction = Reaction.fromJson({'user_id': eg.selfUser.userId, ...u1});
+      final message = eg.streamMessage(reactions: [reaction]);
+      await setupViewReactionsSheet(tester, message: message);
+      Navigator.of(tester.element(find.byType(ViewReactions))).pop();
+      await tester.pumpAndSettle();
+      await store.handleEvent(eg.reactionEvent(reaction, ReactionOp.remove, message.id));
+      await tester.pump();
+      check(find.byType(ViewReactions)).findsNothing();
+      check(tester.takeException()).isNull();
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('follow a changed message ID', (tester) async {
+      await prepare();
+      prepareBoringImageHttpClient();
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      final first = eg.streamMessage(reactions: [Reaction.fromJson({'user_id': eg.selfUser.userId, ...u1})]);
+      final second = eg.streamMessage(reactions: [Reaction.fromJson({'user_id': eg.selfUser.userId, ...u4})]);
+      await store.addMessages([first, second]);
+      Future<void> showMessage(int messageId) async {
+        await tester.pumpWidget(TestZulipApp(accountId: eg.selfAccount.id,
+          child: Material(child: ViewReactions(messageId: messageId))));
+        await tester.pumpAndSettle();
+      }
+      await showMessage(first.id);
+      checkUserList(tester, nameOf(u1), [eg.selfUser]);
+      await showMessage(second.id);
+      checkUserList(tester, nameOf(u4), [eg.selfUser]);
+      await store.handleEvent(eg.deleteMessageEvent([first]));
+      await tester.pump();
+      checkUserList(tester, nameOf(u4), [eg.selfUser]);
+      await store.handleEvent(eg.deleteMessageEvent([second]));
+      await tester.pump();
+      check(find.text('This message has no reactions.')).findsOne();
+    });
+
+    testWidgets('move the listener to a new ambient store', (tester) async {
+      await prepare();
+      prepareBoringImageHttpClient();
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      final originalStore = store;
+      final message = eg.streamMessage(reactions: [Reaction.fromJson({'user_id': eg.selfUser.userId, ...u1})]);
+      await originalStore.addMessage(message);
+      await tester.pumpWidget(TestZulipApp(accountId: eg.selfAccount.id,
+        child: Material(child: ViewReactions(messageId: message.id))));
+      await tester.pumpAndSettle();
+      checkUserList(tester, nameOf(u1), [eg.selfUser]);
+
+      await testBinding.globalStore.add(eg.otherAccount, eg.initialSnapshot(realmUsers: [eg.otherUser]));
+      final newStore = await testBinding.globalStore.perAccount(eg.otherAccount.id);
+      final updated = eg.streamMessage(id: message.id,
+        reactions: [Reaction.fromJson({'user_id': eg.otherUser.userId, ...u4})]);
+      await newStore.addMessage(updated);
+      await tester.pumpWidget(TestZulipApp(accountId: eg.otherAccount.id,
+        child: Material(child: ViewReactions(messageId: message.id))));
+      testBinding.globalStore.notifyListeners();
+      await tester.pumpAndSettle();
+      checkUserList(tester, nameOf(u4), [eg.otherUser]);
+      await originalStore.handleEvent(eg.deleteMessageEvent([message]));
+      await tester.pump();
+      checkUserList(tester, nameOf(u4), [eg.otherUser]);
+      await newStore.handleEvent(eg.deleteMessageEvent([updated]));
+      await tester.pump();
+      check(find.text('This message has no reactions.')).findsOne();
+    });
+
     // TODO test that tapping a user opens their profile
     // TODO test emoji list's scroll-into-view logic
     // TODO test expired event queue/refresh
