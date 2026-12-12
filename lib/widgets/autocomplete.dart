@@ -310,7 +310,7 @@ class MentionAutocompleteItem extends StatelessWidget {
     Widget? emoji;
     String? sublabel;
     switch (option) {
-      case UserMentionAutocompleteResult(:var userId):
+      case UserMentionAutocompleteResult(:var userId, :final matchingProfileField, :final matchesEmail):
         avatar = Avatar(
           userId: userId,
           size: 36,
@@ -320,7 +320,9 @@ class MentionAutocompleteItem extends StatelessWidget {
         label = store.userDisplayName(userId);
         emoji = UserStatusEmoji(userId: userId, size: 18,
           padding: const EdgeInsetsDirectional.only(start: 5.0));
-        sublabel = store.getUser(userId)?.deliveryEmail;
+        final email = store.getUser(userId)?.deliveryEmail;
+        sublabel = matchingProfileField == null ? email
+          : matchesEmail && email != null ? '$email · $matchingProfileField' : matchingProfileField;
       case UserGroupMentionAutocompleteResult(:final groupId):
         final group = store.getGroup(groupId);
         avatar = SizedBox.square(dimension: 36,

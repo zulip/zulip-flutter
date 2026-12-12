@@ -29,6 +29,7 @@ Future<void> setupSheet(WidgetTester tester, {
   User? selfUser,
   required List<User> users,
   List<int>? mutedUserIds,
+  List<CustomProfileField>? customProfileFields,
 }) async {
   addTearDown(testBinding.reset);
 
@@ -39,7 +40,7 @@ Future<void> setupSheet(WidgetTester tester, {
   selfUser ??= eg.selfUser;
   final account = eg.account(user: selfUser);
   await testBinding.globalStore.add(account, eg.initialSnapshot(
-    realmUsers: [selfUser, ...users]));
+    realmUsers: [selfUser, ...users], customProfileFields: customProfileFields));
   store = await testBinding.globalStore.perAccount(account.id);
   if (mutedUserIds != null) {
     await store.setMutedUsers(mutedUserIds);
@@ -205,6 +206,29 @@ void main() {
       await tester.pump();
       check(findText(includePlaceholders: false, 'Édith Piaf')).findsOne();
     });
+
+    for (final enabled in [false, true]) {
+      testWidgets('search custom profile field when enabled=$enabled', (tester) async {
+        final user = eg.user(fullName: 'Alice Anderson', profileData: {
+          1: ProfileFieldUserData(value: 'GitHub-Édith', renderedValue: null),
+        });
+        await setupSheet(tester, users: [user], customProfileFields: [
+          eg.customProfileField(1, CustomProfileFieldType.externalAccount, useForUserMatching: enabled),
+        ]);
+        await tester.enterText(find.byType(TextField), 'github-edi');
+        await tester.pump();
+        if (enabled) {
+          check(findUserTile(user)).findsOne();
+          check(find.text('GitHub-Édith')).findsOne();
+          await tester.tap(findUserTile(user));
+          await tester.pump();
+          check(findUserChip(user)).findsOne();
+        } else {
+          check(findText(user.fullName, includePlaceholders: false)).findsNothing();
+          check(find.text('GitHub-Édith')).findsNothing();
+        }
+      });
+    }
 
     testWidgets('partial name and last name search handling', (tester) async {
       await setupSheet(tester, users: testUsers);

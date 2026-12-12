@@ -11,6 +11,18 @@ import '../../stdlib_checks.dart';
 import 'model_checks.dart';
 
 void main() {
+  test('CustomProfileField user matching defaults to false when omitted', () {
+    final json = eg.customProfileField(1, CustomProfileFieldType.shortText).toJson()
+      ..remove('use_for_user_matching');
+    check(CustomProfileField.fromJson(json).useForUserMatching).isFalse();
+    for (final enabled in [false, true]) {
+      json['use_for_user_matching'] = enabled;
+      final field = CustomProfileField.fromJson(json);
+      check(field.useForUserMatching).equals(enabled);
+      check(field.toJson()['use_for_user_matching']).equals(enabled);
+    }
+  });
+
   test('CustomProfileFieldChoiceDataItem', () {
     const input = '''{
       "0": {"text": "Option 0", "order": 1},

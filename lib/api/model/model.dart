@@ -70,6 +70,8 @@ class CustomProfileField {
   final String hint;
   final String fieldData;
   final bool? displayInProfileSummary;
+  @JsonKey(defaultValue: false)
+  final bool useForUserMatching;
 
   CustomProfileField({
     required this.id,
@@ -79,6 +81,7 @@ class CustomProfileField {
     required this.hint,
     required this.fieldData,
     required this.displayInProfileSummary,
+    required this.useForUserMatching,
   });
 
   factory CustomProfileField.fromJson(Map<String, dynamic> json) =>

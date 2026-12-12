@@ -87,6 +87,7 @@ class _NewDmPickerState extends State<NewDmPicker> with PerAccountStoreAwareStat
   void _updateFilteredUsers(PerAccountStore store) {
     final excludeSelfUser = selectedUserIds.isNotEmpty
       && !selectedUserIds.contains(store.selfUserId);
+    final query = MentionAutocompleteQuery(searchController.text);
     final normalizedQuery =
       AutocompleteQuery.lowercaseAndStripDiacritics(searchController.text);
 
@@ -94,7 +95,8 @@ class _NewDmPickerState extends State<NewDmPicker> with PerAccountStoreAwareStat
     for (final user in sortedUsers) {
       if (excludeSelfUser && user.userId == store.selfUserId) continue;
       final normalizedName = AutocompleteQuery.lowercaseAndStripDiacritics(user.fullName);
-      if (normalizedName.contains(normalizedQuery)) {
+      if (normalizedName.contains(normalizedQuery)
+          || query.matchingProfileField(user, store) != null) {
         result.add(user);
       }
     }
@@ -144,6 +146,7 @@ class _NewDmPickerState extends State<NewDmPicker> with PerAccountStoreAwareStat
       Expanded(
         child: _NewDmUserList(
           filteredUsers: filteredUsers,
+          query: MentionAutocompleteQuery(searchController.text),
           selectedUserIds: selectedUserIds,
           scrollController: resultsScrollController,
           onUserTapped: (userId) => _handleUserTap(userId))),
@@ -287,12 +290,14 @@ class _NewDmSearchBar extends StatelessWidget {
 class _NewDmUserList extends StatelessWidget {
   const _NewDmUserList({
     required this.filteredUsers,
+    required this.query,
     required this.selectedUserIds,
     required this.scrollController,
     required this.onUserTapped,
   });
 
   final List<User> filteredUsers;
+  final MentionAutocompleteQuery query;
   final Set<int> selectedUserIds;
   final ScrollController scrollController;
   final void Function(int userId) onUserTapped;
@@ -330,6 +335,7 @@ class _NewDmUserList extends StatelessWidget {
 
                 return _NewDmUserListItem(
                   userId: user.userId,
+                  matchingProfileField: query.matchingProfileField(user, PerAccountStoreWidget.of(context)),
                   isSelected: isSelected,
                   onTapped: onUserTapped,
                 );
@@ -341,11 +347,13 @@ class _NewDmUserList extends StatelessWidget {
 class _NewDmUserListItem extends StatelessWidget {
   const _NewDmUserListItem({
     required this.userId,
+    required this.matchingProfileField,
     required this.isSelected,
     required this.onTapped,
   });
 
   final int userId;
+  final String? matchingProfileField;
   final bool isSelected;
   final void Function(int userId) onTapped;
 
@@ -378,8 +386,8 @@ class _NewDmUserListItem extends StatelessWidget {
             Avatar(userId: userId, size: 32, borderRadius: 3),
             SizedBox(width: 8),
             Expanded(
-              child: Text.rich(
-                TextSpan(text: store.userDisplayName(userId), children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(TextSpan(text: store.userDisplayName(userId), children: [
                   UserStatusEmoji.asWidgetSpan(userId: userId, fontSize: 17,
                     textScaler: MediaQuery.textScalerOf(context)),
                 ]),
@@ -387,7 +395,11 @@ class _NewDmUserListItem extends StatelessWidget {
                   fontSize: 17,
                   height: 19 / 17,
                   color: designVariables.textMessage,
-                ).merge(weightVariableTextStyle(context, wght: 500)))),
+                ).merge(weightVariableTextStyle(context, wght: 500))),
+                if (matchingProfileField != null)
+                  Text(matchingProfileField!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, color: designVariables.textMessage)),
+              ])),
           ]))));
   }
 }

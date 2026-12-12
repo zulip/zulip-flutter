@@ -832,6 +832,29 @@ abstract class AutocompleteQuery {
     return compatibilityNormalized.replaceAll(_regExpStripMarkCharacters, '');
   }
 
+  /// The first enabled custom profile field whose value matches this query.
+  String? matchingProfileField(User user, PerAccountStore store) {
+    if (_normalized.isEmpty) return null;
+    final profileData = user.profileData;
+    if (profileData == null) return null;
+    final cache = store.autocompleteViewManager.autocompleteDataCache;
+    for (final field in store.customProfileFields) {
+      if (!field.useForUserMatching) continue;
+      if (field.type != CustomProfileFieldType.shortText
+          && field.type != CustomProfileFieldType.externalAccount) {
+        continue;
+      }
+      final value = profileData[field.id]?.value;
+      if (value == null || value.isEmpty) continue;
+      final normalized = cache.normalizedProfileFieldForUser(user, field.id, value);
+      if (_matchName(normalizedName: normalized,
+          normalizedNameWords: normalized.split(' ')) != null) {
+        return value;
+      }
+    }
+    return null;
+  }
+
   NameMatchQuality? _matchName({
     required String normalizedName,
     required List<String> normalizedNameWords,
@@ -942,14 +965,17 @@ class MentionAutocompleteQuery extends ComposeAutocompleteQuery {
     final nameMatchQuality = _matchName(
       normalizedName: cache.normalizedNameForUser(user),
       normalizedNameWords: cache.normalizedNameWordsForUser(user));
+    final profileField = matchingProfileField(user, store);
     bool? matchesEmail;
     if (nameMatchQuality == null) {
       matchesEmail = _matchEmail(user, cache);
-      if (!matchesEmail) return null;
+      if (!matchesEmail && profileField == null) return null;
     }
 
     return UserMentionAutocompleteResult(
       userId: user.userId,
+      matchingProfileField: profileField,
+      matchesEmail: profileField != null && _matchEmail(user, cache),
       rank: _rankUserResult(user,
         nameMatchQuality: nameMatchQuality, matchesEmail: matchesEmail));
   }
@@ -999,8 +1025,8 @@ class MentionAutocompleteQuery extends ComposeAutocompleteQuery {
         NameMatchQuality.wordPrefixes => 3,
       };
     }
-    assert(matchesEmail == true);
-    return 7;
+    assert(matchesEmail != null);
+    return matchesEmail! ? 7 : 8;
   }
 
   /// A measure of a user-group result's quality in the context of the query,
@@ -1019,7 +1045,7 @@ class MentionAutocompleteQuery extends ComposeAutocompleteQuery {
 
   /// The number of possible values returned by
   /// [_rankWildcardResult], [_rankUserResult], and [_rankUserGroupResult]..
-  static const _numResultRanks = 8;
+  static const _numResultRanks = 9;
 
   @override
   String toString() {
@@ -1081,6 +1107,13 @@ class AutocompleteDataCache {
             : null);
   }
 
+  final Map<int, Map<int, String>> _normalizedProfileFieldsByUser = {};
+
+  String normalizedProfileFieldForUser(User user, int fieldId, String value) {
+    return (_normalizedProfileFieldsByUser[user.userId] ??= {})[fieldId]
+      ??= AutocompleteQuery.lowercaseAndStripDiacritics(value);
+  }
+
   final Map<int, String> _normalizedNamesByUserGroup = {};
 
   /// The normalized `name` of [userGroup].
@@ -1115,6 +1148,7 @@ class AutocompleteDataCache {
     _normalizedNamesByUser.remove(userId);
     _normalizedNameWordsByUser.remove(userId);
     _normalizedEmailsByUser.remove(userId);
+    _normalizedProfileFieldsByUser.remove(userId);
   }
 
   void invalidateUserGroup(int id) {
@@ -1202,9 +1236,16 @@ sealed class MentionAutocompleteResult extends ComposeAutocompleteResult {
 
 /// An autocomplete result for an @-mention of an individual user.
 class UserMentionAutocompleteResult extends MentionAutocompleteResult {
-  UserMentionAutocompleteResult({required this.userId, required this.rank});
+  UserMentionAutocompleteResult({
+    required this.userId,
+    required this.rank,
+    this.matchingProfileField,
+    this.matchesEmail = false,
+  });
 
   final int userId;
+  final String? matchingProfileField;
+  final bool matchesEmail;
 
   @override
   final int rank;

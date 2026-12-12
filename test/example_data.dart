@@ -149,6 +149,7 @@ CustomProfileField customProfileField(
   CustomProfileFieldType type, {
   int? order,
   bool? displayInProfileSummary,
+  bool useForUserMatching = false,
   String? fieldData,
 }) {
   return CustomProfileField(
@@ -159,6 +160,7 @@ CustomProfileField customProfileField(
     hint: 'hint$id',
     fieldData: fieldData ?? '',
     displayInProfileSummary: displayInProfileSummary ?? false,
+    useForUserMatching: useForUserMatching,
   );
 }
 

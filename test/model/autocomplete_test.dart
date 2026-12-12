@@ -5,6 +5,7 @@ import 'package:checks/checks.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:test/scaffolding.dart';
+import 'package:zulip/api/model/events.dart';
 import 'package:zulip/api/model/initial_snapshot.dart';
 import 'package:zulip/api/model/model.dart';
 import 'package:zulip/api/route/channels.dart';
@@ -1170,6 +1171,108 @@ void main() {
       doCheck('Full Name', eg.user(userId: 1, fullName: 'Full Name'), false);
       // When not muted, then other criteria will be checked
       doCheck('Full Name', eg.user(userId: 2, fullName: 'Full Name'), true);
+    });
+
+    group('custom profile fields', () {
+      void prepareFields({bool enabled = true,
+        CustomProfileFieldType type = CustomProfileFieldType.shortText}) {
+        store = eg.store(initialSnapshot: eg.initialSnapshot(customProfileFields: [
+          eg.customProfileField(1, type, useForUserMatching: enabled),
+        ]));
+      }
+
+      User profileUser(String value, {bool isActive = true}) => eg.user(
+        fullName: 'Alice Anderson', deliveryEmail: null, isActive: isActive,
+        profileData: {1: ProfileFieldUserData(value: value, renderedValue: null)});
+
+      test('match enabled short text and external accounts', () {
+        // Regression test for https://github.com/zulip/zulip-flutter/issues/2097.
+        for (final type in [CustomProfileFieldType.shortText, CustomProfileFieldType.externalAccount]) {
+          prepareFields(type: type);
+          doCheck('github-alice', profileUser('github-alice'), true);
+          doCheck('github', profileUser('github-alice'), true);
+          doCheck('GITHUB', profileUser('github-alice'), true);
+          doCheck('edith', profileUser('Édith'), true);
+          doCheck('platform eng', profileUser('Platform Engineering'), true);
+          doCheck('nomatch', profileUser('github-alice'), false);
+        }
+      });
+
+      test('rank profile-only matches after name and email matches', () {
+        prepareFields();
+        final query = MentionAutocompleteQuery('github');
+        final profileRank = query.testUser(profileUser('github-alice'), store)!.rank;
+        final nameRank = query.testUser(eg.user(fullName: 'GitHub Alice'), store)!.rank;
+        final emailRank = query.testUser(eg.user(deliveryEmail: 'github@example.com'), store)!.rank;
+        check(nameRank).isLessThan(emailRank);
+        check(emailRank).isLessThan(profileRank);
+      });
+
+      test('report first matching field and no field for empty query', () {
+        store = eg.store(initialSnapshot: eg.initialSnapshot(customProfileFields: [
+          eg.customProfileField(2, CustomProfileFieldType.shortText, useForUserMatching: true),
+          eg.customProfileField(1, CustomProfileFieldType.externalAccount, useForUserMatching: true),
+        ]));
+        final user = eg.user(profileData: {
+          1: ProfileFieldUserData(value: 'github-alice', renderedValue: null),
+          2: ProfileFieldUserData(value: 'GitHub team', renderedValue: null),
+        });
+        check(MentionAutocompleteQuery('github').matchingProfileField(user, store)).equals('GitHub team');
+        check(MentionAutocompleteQuery('').matchingProfileField(user, store)).isNull();
+      });
+
+      test('no match disabled fields', () {
+        prepareFields(enabled: false);
+        doCheck('github-alice', profileUser('github-alice'), false);
+      });
+
+      test('no match other field types', () {
+        for (final type in CustomProfileFieldType.values) {
+          if (type == CustomProfileFieldType.shortText || type == CustomProfileFieldType.externalAccount) continue;
+          prepareFields(type: type);
+          doCheck('github-alice', profileUser('github-alice'), false);
+        }
+      });
+
+      test('no match missing profile data or unknown field', () {
+        prepareFields();
+        doCheck('github-alice', eg.user(profileData: null), false);
+        doCheck('github-alice', eg.user(profileData: {
+          2: ProfileFieldUserData(value: 'github-alice', renderedValue: null),
+        }), false);
+      });
+
+      test('invalidate cached profile value after user update', () async {
+        prepareFields();
+        await store.addUsers([profileUser('old-handle')]);
+        final user = store.allUsers.firstWhere((u) => u.fullName == 'Alice Anderson');
+        doCheck('old-handle', user, true);
+        await store.handleEvent(RealmUserUpdateEvent.fromJson({
+          'id': 1, 'type': 'realm_user', 'op': 'update',
+          'person': {'user_id': user.userId,
+            'custom_profile_field': {'id': 1, 'value': 'new-handle', 'rendered_value': null}},
+        }));
+        doCheck('old-handle', user, false);
+        doCheck('new-handle', user, true);
+      });
+
+      test('respect field setting changes', () async {
+        prepareFields();
+        final user = profileUser('github-alice');
+        doCheck('github-alice', user, true);
+        await store.handleEvent(CustomProfileFieldsEvent(id: 1, fields: [
+          eg.customProfileField(1, CustomProfileFieldType.shortText, useForUserMatching: false),
+        ]));
+        doCheck('github-alice', user, false);
+      });
+
+      test('no match inactive or muted users', () async {
+        prepareFields();
+        doCheck('github-alice', profileUser('github-alice', isActive: false), false);
+        final user = profileUser('github-alice');
+        await store.setMutedUsers([user.userId]);
+        doCheck('github-alice', user, false);
+      });
     });
 
     test('user is included if fullname words match the query', () {
