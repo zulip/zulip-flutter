@@ -941,6 +941,26 @@ void main() {
     Finder findButtonForLabel(String label) =>
       find.descendant(of: actionSheetFinder, matching: find.text(label));
 
+    testWidgets('topic linkifiers open the selected target and reject unsafe URLs', (tester) async {
+      await prepare();
+      final message = eg.streamMessage(stream: someChannel, topic: someTopic,
+        topicLinks: [
+          TopicLink(text: '#123', url: 'https://example.com/issues/123'),
+          TopicLink(text: '#456', url: 'https://example.com/issues/456'),
+          TopicLink(text: 'unsafe', url: 'javascript:alert(1)'),
+          TopicLink(text: 'relative', url: '/issues/1'),
+        ]);
+      await showFromRecipientHeader(tester, message: message);
+      check(find.text('Open #123')).findsOne();
+      check(find.text('Open #456')).findsOne();
+      check(find.text('Open unsafe')).findsNothing();
+      check(find.text('Open relative')).findsNothing();
+      await tester.tap(find.text('Open #456'));
+      await tester.pumpAndSettle();
+      check(testBinding.takeLaunchUrlCalls().map((call) => call.url.toString()))
+        .deepEquals(['https://example.com/issues/456']);
+    });
+
     group('showTopicActionSheet', () {
       void checkButtons() {
         check(actionSheetFinder).findsOne();

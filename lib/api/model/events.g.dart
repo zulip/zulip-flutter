@@ -888,6 +888,9 @@ UpdateMessageEvent _$UpdateMessageEventFromJson(Map<String, dynamic> json) =>
               UpdateMessageEvent._readMoveData(json, 'move_data')
                   as Map<String, Object?>,
             ),
+      topicLinks: (json['topic_links'] as List<dynamic>?)
+          ?.map((e) => TopicLink.fromJson(e as Map<String, dynamic>))
+          .toList(),
       origContent: json['orig_content'] as String?,
       origRenderedContent: json['orig_rendered_content'] as String?,
       content: json['content'] as String?,
@@ -905,6 +908,7 @@ Map<String, dynamic> _$UpdateMessageEventToJson(UpdateMessageEvent instance) =>
       'message_ids': instance.messageIds,
       'flags': instance.flags,
       'edit_timestamp': instance.editTimestamp,
+      'topic_links': instance.topicLinks,
       'orig_content': instance.origContent,
       'orig_rendered_content': instance.origRenderedContent,
       'content': instance.content,

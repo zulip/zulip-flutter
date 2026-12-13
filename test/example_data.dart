@@ -779,6 +779,7 @@ StreamMessage streamMessage({
   List<MessageFlag>? flags,
   String? matchContent,
   String? matchTopic,
+  List<TopicLink>? topicLinks,
   List<Submessage>? submessages,
 }) {
   _checkPositive(id, 'message ID');
@@ -802,6 +803,7 @@ StreamMessage streamMessage({
     'submessages': submessages ?? [],
     'timestamp': timestamp ?? 1678139636,
     'type': 'stream',
+    'topic_links': topicLinks ?? [],
     'match_content': matchContent,
     'match_subject': matchTopic,
   }) as Map<String, dynamic>);
@@ -1134,6 +1136,7 @@ UpdateMessageEvent updateMessageEditEvent(
     flags: flags ?? origMessage.flags,
     editTimestamp: editTimestamp ?? 1234567890, // TODO generate timestamp
     moveData: null,
+    topicLinks: null,
     origContent: 'some probably-mismatched old Markdown',
     origRenderedContent: origMessage.content,
     content: 'some probably-mismatched new Markdown',
@@ -1164,6 +1167,7 @@ UpdateMessageEvent _updateMessageMoveEvent(
     messageIds: messageIds,
     flags: flags,
     editTimestamp: 1234567890, // TODO generate timestamp
+    topicLinks: null,
     moveData: UpdateMessageMoveData(
       origStreamId: origStreamId,
       newStreamId: newStreamId ?? origStreamId,

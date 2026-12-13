@@ -1866,6 +1866,18 @@ void main() {
           matching: find.text(text)).evaluate();
       }
 
+      testWidgets('topic link icon opens the matching topic action sheet', (tester) async {
+        final linked = eg.streamMessage(stream: stream, topic: topic,
+          topicLinks: [TopicLink(text: '#123', url: 'https://example.com/issues/123')]);
+        await setupMessageListPage(tester, narrow: const CombinedFeedNarrow(),
+          messages: [linked], subscriptions: [eg.subscription(stream)]);
+        await tester.pumpAndSettle();
+        check(find.byTooltip('Topic links')).findsOne();
+        await tester.tap(find.byTooltip('Topic links'));
+        await tester.pumpAndSettle();
+        check(find.text('Open #123')).findsOne();
+      });
+
       testWidgets('show stream name in CombinedFeedNarrow', (tester) async {
         await setupMessageListPage(tester,
           narrow: const CombinedFeedNarrow(),

@@ -1222,7 +1222,6 @@ sealed class Message<T extends Conversation> extends MessageBase<T> {
 
   String get type;
 
-  // final List<TopicLink> topicLinks; // TODO handle
   // final string type; // handled by runtime type of object
   @JsonKey(fromJson: _flagsFromJson)
   List<MessageFlag> flags; // Unrecognized flags won't roundtrip through {to,from}Json.
@@ -1336,6 +1335,9 @@ enum MessageFlag {
 
 @JsonSerializable(fieldRename: FieldRename.snake)
 class StreamMessage extends Message<StreamConversation> {
+  @JsonKey(defaultValue: <TopicLink>[])
+  List<TopicLink> topicLinks;
+
   @override
   @JsonKey(includeToJson: true)
   String get type => 'stream';
@@ -1379,6 +1381,7 @@ class StreamMessage extends Message<StreamConversation> {
     required super.matchContent,
     required super.matchTopic,
     required this.conversation,
+    required this.topicLinks,
   });
 
   factory StreamMessage.fromJson(Map<String, dynamic> json) =>
@@ -1386,6 +1389,18 @@ class StreamMessage extends Message<StreamConversation> {
 
   @override
   Map<String, dynamic> toJson() => _$StreamMessageToJson(this);
+}
+
+/// A server-provided linkifier match in a message's topic.
+@JsonSerializable(fieldRename: FieldRename.snake)
+class TopicLink {
+  TopicLink({required this.text, required this.url});
+
+  final String text;
+  final String url;
+
+  factory TopicLink.fromJson(Map<String, dynamic> json) => _$TopicLinkFromJson(json);
+  Map<String, dynamic> toJson() => _$TopicLinkToJson(this);
 }
 
 @JsonSerializable(fieldRename: FieldRename.snake)

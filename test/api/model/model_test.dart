@@ -11,6 +11,19 @@ import '../../stdlib_checks.dart';
 import 'model_checks.dart';
 
 void main() {
+  test('topic links round trip and missing links default to empty', () {
+    final json = eg.streamMessage().toJson();
+    json.remove('topic_links');
+    check(StreamMessage.fromJson(json).topicLinks).isEmpty();
+    json['topic_links'] = [
+      {'text': '#123', 'url': 'https://example.com/issues/123'},
+      {'text': '#456', 'url': 'https://example.com/issues/456'},
+    ];
+    final message = StreamMessage.fromJson(json);
+    check(message.topicLinks.map((link) => link.text)).deepEquals(['#123', '#456']);
+    check(message).jsonEquals(json);
+  });
+
   test('CustomProfileFieldChoiceDataItem', () {
     const input = '''{
       "0": {"text": "Option 0", "order": 1},

@@ -1291,7 +1291,7 @@ class UpdateMessageEvent extends Event {
   @JsonKey(readValue: _readMoveData, fromJson: UpdateMessageMoveData.tryParseFromJson, includeToJson: false)
   final UpdateMessageMoveData? moveData;
 
-  // final List<TopicLink> topicLinks; // TODO handle
+  final List<TopicLink>? topicLinks;
 
   final String? origContent;
   final String? origRenderedContent;
@@ -1310,6 +1310,7 @@ class UpdateMessageEvent extends Event {
     required this.flags,
     required this.editTimestamp,
     required this.moveData,
+    required this.topicLinks,
     required this.origContent,
     required this.origRenderedContent,
     required this.content,

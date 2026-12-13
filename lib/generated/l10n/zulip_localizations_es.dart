@@ -10,6 +10,14 @@ class ZulipLocalizationsEs extends ZulipLocalizations {
   ZulipLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get topicLinksTooltip => 'Topic links';
+
+  @override
+  String actionSheetOptionOpenTopicLink(String linkText) {
+    return 'Open $linkText';
+  }
+
+  @override
   String get aboutPageTitle => 'Acerca de Zulip';
 
   @override

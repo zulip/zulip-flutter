@@ -10,6 +10,14 @@ class ZulipLocalizationsSk extends ZulipLocalizations {
   ZulipLocalizationsSk([String locale = 'sk']) : super(locale);
 
   @override
+  String get topicLinksTooltip => 'Topic links';
+
+  @override
+  String actionSheetOptionOpenTopicLink(String linkText) {
+    return 'Open $linkText';
+  }
+
+  @override
   String get aboutPageTitle => 'O Zulipe';
 
   @override

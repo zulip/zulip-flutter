@@ -1984,7 +1984,12 @@ class StreamMessageRecipientHeader extends StatelessWidget {
             // TODO(#282): Long stream name will break layout; find a fix.
             streamWidget,
             Expanded(child: topicWidget),
-            // TODO topic links?
+            if (message case StreamMessage(:final topicLinks) when topicLinks.isNotEmpty)
+              IconButton(
+                tooltip: zulipLocalizations.topicLinksTooltip,
+                icon: Icon(ZulipIcons.external_link, size: 18, color: iconColor),
+                onPressed: () => showTopicActionSheet(context,
+                  channelId: streamId, topic: topic, someMessageIdInTopic: message.id)),
             // Then web also has edit/resolve/mute buttons. Skip those for mobile.
             RecipientHeaderDate(message: message),
           ])));

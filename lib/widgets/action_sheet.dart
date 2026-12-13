@@ -821,6 +821,19 @@ void showTopicActionSheet(BuildContext context, {
       pageContext: pageContext));
   }
 
+  final message = store.messages[someMessageIdInTopic];
+  if (message is StreamMessage
+      && message.streamId == channelId && message.topic.isSameAs(topic)) {
+    for (final link in message.topicLinks) {
+      final url = Uri.tryParse(link.url);
+      if (url == null || !url.hasAuthority
+          || (url.scheme != 'https' && url.scheme != 'http')) {
+        continue;
+      }
+      optionButtons.add(OpenTopicLinkButton(link: link, pageContext: pageContext));
+    }
+  }
+
   optionButtons.add(CopyTopicLinkButton(
     narrow: TopicNarrow(channelId, topic, with_: someMessageIdInTopic),
     pageContext: pageContext));
@@ -1054,6 +1067,21 @@ class MarkTopicAsReadButton extends ActionSheetMenuItemButton {
 
   @override void onPressed() async {
     await ZulipAction.markNarrowAsRead(pageContext, TopicNarrow(channelId, topic));
+  }
+}
+
+class OpenTopicLinkButton extends ActionSheetMenuItemButton {
+  const OpenTopicLinkButton({super.key, required this.link, required super.pageContext});
+
+  final TopicLink link;
+
+  @override IconData get icon => ZulipIcons.external_link;
+
+  @override String label(ZulipLocalizations localizations) =>
+    localizations.actionSheetOptionOpenTopicLink(link.text);
+
+  @override void onPressed() {
+    PlatformActions.launchUrl(pageContext, Uri.parse(link.url));
   }
 }
 

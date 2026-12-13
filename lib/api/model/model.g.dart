@@ -487,6 +487,11 @@ StreamMessage _$StreamMessageFromJson(Map<String, dynamic> json) =>
         StreamMessage._readConversation(json, 'conversation')
             as Map<String, dynamic>,
       ),
+      topicLinks:
+          (json['topic_links'] as List<dynamic>?)
+              ?.map((e) => TopicLink.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          [],
     )..poll = Poll.fromJson(Message._readPoll(json, 'submessages'));
 
 Map<String, dynamic> _$StreamMessageToJson(StreamMessage instance) =>
@@ -508,6 +513,7 @@ Map<String, dynamic> _$StreamMessageToJson(StreamMessage instance) =>
       'flags': instance.flags,
       'match_content': instance.matchContent,
       'match_subject': instance.matchTopic,
+      'topic_links': instance.topicLinks,
       'type': instance.type,
       'stream_id': instance.streamId,
       'subject': instance.topic.toJson(),
@@ -518,6 +524,14 @@ const _$MessageEditStateEnumMap = {
   MessageEditState.none: 'none',
   MessageEditState.edited: 'edited',
   MessageEditState.moved: 'moved',
+};
+
+TopicLink _$TopicLinkFromJson(Map<String, dynamic> json) =>
+    TopicLink(text: json['text'] as String, url: json['url'] as String);
+
+Map<String, dynamic> _$TopicLinkToJson(TopicLink instance) => <String, dynamic>{
+  'text': instance.text,
+  'url': instance.url,
 };
 
 DmMessage _$DmMessageFromJson(Map<String, dynamic> json) => DmMessage(

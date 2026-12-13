@@ -676,6 +676,17 @@ class MessageStoreImpl extends HasChannelStore with MessageStore, _OutboxMessage
     _handleUpdateMessageEventTimestamp(event);
     _handleUpdateMessageEventContent(event);
     _handleUpdateMessageEventMove(event);
+    for (final id in event.messageIds) {
+      final message = messages[id];
+      if (message is! StreamMessage) continue;
+      if (event.topicLinks != null) {
+        message.topicLinks = event.topicLinks!;
+      } else if (event.moveData case UpdateMessageMoveData(:final origTopic, :final newTopic)
+          when origTopic != newTopic) {
+        // Never retain links for a topic that the message has left.
+        message.topicLinks = [];
+      }
+    }
     _notifyMessageListViews(event.messageIds);
   }
 
