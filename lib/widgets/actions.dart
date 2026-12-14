@@ -116,13 +116,32 @@ abstract final class ZulipAction {
       onFailedTitle: zulipLocalizations.errorMarkAsUnreadFailedTitle);
   }
 
-  /// Add or remove the given flag from the anchor to the end of the narrow,
+  /// Mark the current narrow as read through [message], including that message.
+  static Future<void> markNarrowAsReadThroughMessage(
+    BuildContext context, Message message, Narrow narrow) async {
+    final localizations = ZulipLocalizations.of(context);
+    await updateMessageFlagsStartingFromAnchor(
+      context: context,
+      apiNarrow: narrow.apiEncode()..add(ApiNarrowIs(IsOperand.unread)),
+      anchor: NumericAnchor(message.id),
+      includeAnchor: true,
+      backwards: true,
+      op: UpdateMessageFlagsOp.add,
+      flag: MessageFlag.read,
+      onCompletedMessage: localizations.markAsReadComplete,
+      progressMessage: localizations.markAsReadInProgress,
+      onFailedTitle: localizations.errorMarkAsReadFailedTitle);
+  }
+
+  /// Add or remove the given flag from the anchor toward the end of the narrow,
   /// showing feedback to the user on progress or failure.
   ///
   /// This has the semantics of [updateMessageFlagsForNarrow]
   /// (see https://zulip.com/api/update-message-flags-for-narrow)
   /// with `numBefore: 0` and infinite `numAfter`.  It operates by calling that
   /// endpoint with a finite `numAfter` as a batch size, in a loop.
+  ///
+  /// With [backwards], operate toward the beginning instead.
   ///
   /// If the operation requires more than one batch, the user is shown progress
   /// feedback through [SnackBar], using [progressMessage] and [onCompletedMessage].
@@ -135,6 +154,7 @@ abstract final class ZulipAction {
     required List<ApiNarrowElement> apiNarrow,
     required Anchor anchor,
     required bool includeAnchor,
+    bool backwards = false,
     required UpdateMessageFlagsOp op,
     required MessageFlag flag,
     required String Function(int) onCompletedMessage,
@@ -159,8 +179,8 @@ abstract final class ZulipAction {
           // See `update_message_flags_in_narrow` in zerver/views/message_flags.py .
           // zulip-mobile uses `numAfter` of 5000, but web uses 1000
           // for more responsive feedback. See zulip@f0d87fcf6.
-          numBefore: 0,
-          numAfter: 1000,
+          numBefore: backwards ? 1000 : 0,
+          numAfter: backwards ? 0 : 1000,
           narrow: apiNarrow,
           op: op,
           flag: flag);
@@ -171,7 +191,7 @@ abstract final class ZulipAction {
         responseCount++;
         updatedCount += result.updatedCount;
 
-        if (result.foundNewest) {
+        if (backwards ? result.foundOldest : result.foundNewest) {
           if (responseCount > 1) {
             // We previously showed an in-progress [SnackBar], so say we're done.
             // There may be a backlog of [SnackBar]s accumulated in the queue
@@ -184,17 +204,18 @@ abstract final class ZulipAction {
           return true;
         }
 
-        if (result.lastProcessedId == null) {
+        final nextAnchor = backwards ? result.firstProcessedId : result.lastProcessedId;
+        if (nextAnchor == null) {
           final zulipLocalizations = ZulipLocalizations.of(context);
           // No messages were in the range of the request.
-          // This should be impossible given that `foundNewest` was false
-          // (and that our `numAfter` was positive.)
+          // This should be impossible when the corresponding end was not
+          // found and the request had a positive batch size.
           showErrorDialog(context: context,
             title: onFailedTitle,
             message: zulipLocalizations.errorInvalidResponse);
           return false;
         }
-        anchor = NumericAnchor(result.lastProcessedId!);
+        anchor = NumericAnchor(nextAnchor);
         includeAnchor = false;
 
         // The task is taking a while, so tell the user we're working on it.

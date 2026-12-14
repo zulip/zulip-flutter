@@ -10,6 +10,9 @@ class ZulipLocalizationsSv extends ZulipLocalizations {
   ZulipLocalizationsSv([String locale = 'sv']) : super(locale);
 
   @override
+  String get actionSheetOptionMarkAsReadThrough => 'Mark as read up to here';
+
+  @override
   String get aboutPageTitle => 'About Zulip';
 
   @override

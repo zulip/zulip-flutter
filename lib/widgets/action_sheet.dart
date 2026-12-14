@@ -1231,7 +1231,9 @@ void showMessageActionSheet({required BuildContext context, required Message mes
       if (isComposeBoxOffered)
         QuoteAndReplyButton(message: message, pageContext: pageContext),
       if (isMessageRead)
-        MarkAsUnreadButton(message: message, pageContext: pageContext),
+        MarkAsUnreadButton(message: message, pageContext: pageContext)
+      else
+        MarkAsReadThroughButton(message: message, pageContext: pageContext),
       if (isSenderMuted)
         // The message must have been revealed in order to open this action sheet.
         UnrevealMutedMessageButton(message: message, pageContext: pageContext),
@@ -1600,6 +1602,20 @@ class QuoteAndReplyButton extends MessageActionSheetMenuItemButton {
     if (!composeBoxController.contentFocusNode.hasFocus) {
       composeBoxController.contentFocusNode.requestFocus();
     }
+  }
+}
+
+class MarkAsReadThroughButton extends MessageActionSheetMenuItemButton {
+  MarkAsReadThroughButton({super.key, required super.message, required super.pageContext});
+
+  @override IconData get icon => ZulipIcons.check;
+
+  @override String label(ZulipLocalizations localizations) =>
+    localizations.actionSheetOptionMarkAsReadThrough;
+
+  @override void onPressed() {
+    final page = findMessageListPage();
+    unawaited(ZulipAction.markNarrowAsReadThroughMessage(pageContext, message, page.narrow));
   }
 }
 

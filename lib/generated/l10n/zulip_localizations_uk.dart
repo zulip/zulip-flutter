@@ -10,6 +10,9 @@ class ZulipLocalizationsUk extends ZulipLocalizations {
   ZulipLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get actionSheetOptionMarkAsReadThrough => 'Mark as read up to here';
+
+  @override
   String get aboutPageTitle => 'Про Zulip';
 
   @override

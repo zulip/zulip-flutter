@@ -1,4 +1,6 @@
 {
+  "actionSheetOptionMarkAsReadThrough": "Mark as read up to here",
+  "@actionSheetOptionMarkAsReadThrough": {"description": "Message action marking this and earlier messages in the current view as read."},
   "aboutPageTitle": "About Zulip",
   "@aboutPageTitle": {
     "description": "Title for About Zulip page."

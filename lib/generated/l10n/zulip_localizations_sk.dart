@@ -10,6 +10,9 @@ class ZulipLocalizationsSk extends ZulipLocalizations {
   ZulipLocalizationsSk([String locale = 'sk']) : super(locale);
 
   @override
+  String get actionSheetOptionMarkAsReadThrough => 'Mark as read up to here';
+
+  @override
   String get aboutPageTitle => 'O Zulipe';
 
   @override

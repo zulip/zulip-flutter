@@ -159,6 +159,12 @@ abstract class ZulipLocalizations {
     ),
   ];
 
+  /// Message action marking this and earlier messages in the current view as read.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read up to here'**
+  String get actionSheetOptionMarkAsReadThrough;
+
   /// Title for About Zulip page.
   ///
   /// In en, this message translates to:

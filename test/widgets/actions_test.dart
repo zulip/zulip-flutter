@@ -137,6 +137,48 @@ void main() {
       });
     });
 
+    testWidgets('mark read through message pages backward within the narrow', (tester) async {
+      await prepare(tester);
+      final message = eg.streamMessage(id: 5000);
+      final narrow = TopicNarrow.ofMessage(message);
+      connection.prepare(json: UpdateMessageFlagsForNarrowResult(
+        processedCount: 1000, updatedCount: 500, firstProcessedId: 2000,
+        lastProcessedId: 5000, foundOldest: false, foundNewest: true).toJson());
+      connection.prepare(json: UpdateMessageFlagsForNarrowResult(
+        processedCount: 500, updatedCount: 200, firstProcessedId: 10,
+        lastProcessedId: 1999, foundOldest: true, foundNewest: false).toJson());
+      final future = ZulipAction.markNarrowAsReadThroughMessage(context, message, narrow);
+      await tester.pumpAndSettle();
+      await future;
+      final requests = connection.takeRequests().cast<http.Request>();
+      check(requests).length.equals(2);
+      check(requests[0].bodyFields).deepEquals({
+        'anchor': '5000', 'include_anchor': 'true', 'num_before': '1000', 'num_after': '0',
+        'narrow': jsonEncode(resolveApiNarrowForServer(
+          narrow.apiEncode()..add(ApiNarrowIs(IsOperand.unread)), connection.zulipFeatureLevel!)),
+        'op': 'add', 'flag': 'read',
+      });
+      check(requests[1].bodyFields['anchor']).equals('2000');
+      check(requests[1].bodyFields['include_anchor']).equals('false');
+      check(requests[1].bodyFields['num_after']).equals('0');
+    });
+
+    testWidgets('backward flag update rejects a response without a previous anchor', (tester) async {
+      await prepare(tester);
+      connection.prepare(json: UpdateMessageFlagsForNarrowResult(
+        processedCount: 1, updatedCount: 0, firstProcessedId: null,
+        lastProcessedId: 5000, foundOldest: false, foundNewest: true).toJson());
+      final result = ZulipAction.updateMessageFlagsStartingFromAnchor(
+        context: context, apiNarrow: const [], anchor: const NumericAnchor(5000),
+        includeAnchor: true, backwards: true, op: UpdateMessageFlagsOp.add,
+        flag: MessageFlag.read, onCompletedMessage: (count) => '$count read',
+        progressMessage: 'Working', onFailedTitle: 'Failed');
+      await tester.pump(Duration.zero);
+      check(await result).isFalse();
+      checkErrorDialog(tester, expectedTitle: 'Failed',
+        expectedMessage: GlobalLocalizations.zulipLocalizations.errorInvalidResponse);
+    });
+
     group('updateMessageFlagsStartingFromAnchor', () {
       String onCompletedMessage(int count) => 'onCompletedMessage($count)';
       const progressMessage = 'progressMessage';

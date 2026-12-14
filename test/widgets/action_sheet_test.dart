@@ -2247,6 +2247,34 @@ void main() {
       });
     });
 
+    group('MarkAsReadThrough', () {
+      testWidgets('unread message offers read-through and sends bounded request', (tester) async {
+        final message = eg.streamMessage(flags: []);
+        await setupToMessageActionSheet(tester, message: message, narrow: TopicNarrow.ofMessage(message));
+        check(find.text('Mark as read up to here')).findsOne();
+        check(find.byType(MarkAsUnreadButton)).findsNothing();
+        connection.prepare(json: UpdateMessageFlagsForNarrowResult(
+          processedCount: 1, updatedCount: 1, firstProcessedId: message.id,
+          lastProcessedId: message.id, foundOldest: true, foundNewest: true).toJson());
+        await tester.ensureVisible(find.text('Mark as read up to here'));
+        await tester.tap(find.text('Mark as read up to here'));
+        await tester.pumpAndSettle();
+        final request = connection.lastRequest as http.Request;
+        check(request.bodyFields['anchor']).equals('${message.id}');
+        check(request.bodyFields['include_anchor']).equals('true');
+        check(request.bodyFields['num_before']).equals('1000');
+        check(request.bodyFields['num_after']).equals('0');
+        check(request.bodyFields['op']).equals('add');
+      });
+
+      testWidgets('read message retains mark-unread action', (tester) async {
+        final message = eg.streamMessage(flags: [MessageFlag.read]);
+        await setupToMessageActionSheet(tester, message: message, narrow: TopicNarrow.ofMessage(message));
+        check(find.byType(MarkAsUnreadButton)).findsOne();
+        check(find.text('Mark as read up to here')).findsNothing();
+      });
+    });
+
     group('MarkAsUnread', () {
       testWidgets('not visible if message is not read', (tester) async {
         final unreadMessage = eg.streamMessage(flags: []);
