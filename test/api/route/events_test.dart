@@ -37,6 +37,7 @@ void main() {
             'include_deactivated_groups': true,
             'empty_topic_name': true,
             'individual_emoji_changes': true,
+            'user_list_incomplete': true,
           }),
         });
       return result;
