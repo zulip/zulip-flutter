@@ -23,6 +23,7 @@ class RealmContentNetworkImage extends StatelessWidget {
   const RealmContentNetworkImage(
     this.src, {
     super.key,
+    this.image,
     this.scale = 1.0,
     this.frameBuilder,
     this.loadingBuilder,
@@ -45,9 +46,17 @@ class RealmContentNetworkImage extends StatelessWidget {
     // `headers` skipped
     this.cacheWidth,
     this.cacheHeight,
-  });
+  }) : assert(image == null
+           || (scale == 1.0 && cacheWidth == null && cacheHeight == null));
 
   final Uri src;
+
+  /// The result of [imageProvider] for [src], if the caller already has it.
+  ///
+  /// Pass this to share one provider with other code that resolves it,
+  /// for example to follow the image's download progress.
+  /// If null, this widget calls [imageProvider] itself.
+  final ImageProvider? image;
 
   final double scale;
   final ImageFrameBuilder? frameBuilder;
@@ -72,14 +81,31 @@ class RealmContentNetworkImage extends StatelessWidget {
   final int? cacheWidth;
   final int? cacheHeight;
 
+  /// The [ImageProvider] this widget shows for [src],
+  /// given the same [scale], [cacheWidth], and [cacheHeight].
+  ///
+  /// See [image].
+  static ImageProvider imageProvider(BuildContext context, Uri src, {
+    double scale = 1.0,
+    int? cacheWidth,
+    int? cacheHeight,
+  }) {
+    final account = PerAccountStoreWidget.of(context).account;
+    return ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight,
+      NetworkImage(src.toString(), scale: scale, headers: {
+        // Only send the auth header to the server `auth` belongs to.
+        if (src.origin == account.realmUrl.origin) ...authHeader(
+          email: account.email, apiKey: account.apiKey,
+        ),
+        ...userAgentHeader(),
+      }));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final account = PerAccountStoreWidget.of(context).account;
-
-    return Image.network(
-      src.toString(),
-
-      scale: scale,
+    return Image(
+      image: image ?? imageProvider(context, src,
+        scale: scale, cacheWidth: cacheWidth, cacheHeight: cacheHeight),
       frameBuilder: frameBuilder,
       loadingBuilder: loadingBuilder,
       errorBuilder: errorBuilder,
@@ -98,15 +124,6 @@ class RealmContentNetworkImage extends StatelessWidget {
       gaplessPlayback: gaplessPlayback,
       filterQuality: filterQuality,
       isAntiAlias: isAntiAlias,
-      headers: {
-        // Only send the auth header to the server `auth` belongs to.
-        if (src.origin == account.realmUrl.origin) ...authHeader(
-          email: account.email, apiKey: account.apiKey,
-        ),
-        ...userAgentHeader(),
-      },
-      cacheWidth: cacheWidth,
-      cacheHeight: cacheHeight,
     );
   }
 }

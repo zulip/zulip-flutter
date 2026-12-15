@@ -1,4 +1,3 @@
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -284,6 +283,73 @@ class ImageLightboxPage extends StatefulWidget {
 class _ImageLightboxPageState extends State<ImageLightboxPage> {
   double? _loadingProgress;
 
+  ImageProvider? _imageProvider;
+  ImageStream? _imageStream;
+  late final _imageStreamListener = ImageStreamListener(_handleImageFrame,
+    onChunk: _handleImageChunk, onError: _handleImageError);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final imageProvider = RealmContentNetworkImage.imageProvider(context, widget.src);
+    // Resolve only a new provider, as [Image] does on a widget update:
+    // after a failed load, resolving again would start a new download,
+    // one the [Image] wouldn't show.
+    if (imageProvider == _imageProvider) return;
+    _imageProvider = imageProvider;
+    if (widget.thumbnailUrl != null) _listenToImageStream(imageProvider);
+  }
+
+  @override
+  void dispose() {
+    _stopListeningToImageStream();
+    super.dispose();
+  }
+
+  /// Listen to [imageProvider]'s image stream until the image loads or fails.
+  ///
+  /// Through the image cache, the stream follows the same download
+  /// as the [Image] showing the provider.
+  void _listenToImageStream(ImageProvider imageProvider) {
+    _stopListeningToImageStream();
+    final imageStream = imageProvider.resolve(createLocalImageConfiguration(context));
+    // Set this first: if the image has already loaded,
+    // the listener is called, and stops listening, right away.
+    _imageStream = imageStream;
+    imageStream.addListener(_imageStreamListener);
+  }
+
+  void _stopListeningToImageStream() {
+    _imageStream?.removeListener(_imageStreamListener);
+    _imageStream = null;
+  }
+
+  void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
+    imageInfo.dispose();
+    // Stop, so that an animated image doesn't keep decoding frames for us.
+    _stopListeningToImageStream();
+    _setLoadingProgress(null);
+  }
+
+  void _handleImageChunk(ImageChunkEvent event) {
+    final expectedTotalBytes = event.expectedTotalBytes;
+    _setLoadingProgress(expectedTotalBytes == null ? null
+      : event.cumulativeBytesLoaded / expectedTotalBytes);
+  }
+
+  void _handleImageError(Object exception, StackTrace? stackTrace) {
+    _stopListeningToImageStream();
+    _setLoadingProgress(null);
+    // Rethrow, so that the error is still reported;
+    // see [ImageStreamListener.onError].
+    throw exception;
+  }
+
+  void _setLoadingProgress(double? progress) {
+    if (progress == _loadingProgress) return;
+    setState(() => _loadingProgress = progress);
+  }
+
   PreferredSizeWidget? _buildAppBarBottom(BuildContext context) {
     if (_loadingProgress == null) {
       return null;
@@ -322,28 +388,6 @@ class _ImageLightboxPageState extends State<ImageLightboxPage> {
           fit: BoxFit.contain)));
   }
 
-  Widget _loadingBuilder(BuildContext context, Widget child, ImageChunkEvent? loadingProgress) {
-    if (widget.thumbnailUrl == null) return child;
-
-    // `loadingProgress` becomes null when Image has finished downloading.
-    final double? progress = loadingProgress?.expectedTotalBytes == null ? null
-      : loadingProgress!.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes!;
-
-    if (progress != _loadingProgress) {
-      _loadingProgress = progress;
-      // The [Image.network] API lets us learn progress information only at
-      // its build time.  That's too late for updating the progress indicator,
-      // so delay that update to the next frame.  For discussion, see:
-      //   https://chat.zulip.org/#narrow/stream/243-mobile-team/topic/addPostFrameCallback/near/1893539
-      //   https://chat.zulip.org/#narrow/stream/243-mobile-team/topic/addPostFrameCallback/near/1894124
-      SchedulerBinding.instance.scheduleFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {});
-      });
-    }
-    return child;
-  }
-
   @override
   Widget build(BuildContext context) {
     return _LightboxPageLayout(
@@ -359,9 +403,9 @@ class _ImageLightboxPageState extends State<ImageLightboxPage> {
               messageImageContext: widget.messageImageContext,
               src: widget.src,
               child: RealmContentNetworkImage(widget.src,
+                image: _imageProvider,
                 filterQuality: FilterQuality.medium,
-                frameBuilder: _frameBuilder,
-                loadingBuilder: _loadingBuilder))))));
+                frameBuilder: _frameBuilder))))));
   }
 }
 

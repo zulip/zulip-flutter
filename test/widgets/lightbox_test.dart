@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show HttpClientRequest, SocketException;
 import 'dart:math';
 
 import 'package:checks/checks.dart';
@@ -457,6 +458,46 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
+    Future<_StreamingImageHttpClient> prepareDownload(WidgetTester tester) async {
+      // Otherwise an earlier test's load of [src] would be reused.
+      imageCache.clear();
+      imageCache.clearLiveImages();
+      final httpClient = _StreamingImageHttpClient(src, srcLength: 1000);
+      httpClient.request.response.content = kSolidBlueAvatar; // for the thumbnail
+      debugNetworkImageHttpClientProvider = () => httpClient;
+      addTearDown(() => debugNetworkImageHttpClientProvider = null);
+      await setupPage(tester,
+        thumbnailUrl: Uri.parse('https://chat.example/lightbox-image-thumbnail.png'));
+      return httpClient;
+    }
+
+    testWidgets('download progress shown, and cleared if the download fails', (tester) async {
+      final httpClient = await prepareDownload(tester);
+      final findProgress = find.byType(LinearProgressIndicator);
+      check(findProgress).findsNothing();
+
+      httpClient.srcContent.add(List.filled(400, 0));
+      await tester.pump(Duration.zero);
+      check(tester.widget<LinearProgressIndicator>(findProgress).value).equals(0.4);
+
+      httpClient.srcContent.addError(const SocketException('connection reset'));
+      await tester.pump(Duration.zero);
+      check(tester.takeException()).isA<SocketException>();
+      check(findProgress).findsNothing();
+    });
+
+    testWidgets('no new download after a failed one, when store changes', (tester) async {
+      final httpClient = await prepareDownload(tester);
+      httpClient.srcContent.addError(const SocketException('connection reset'));
+      await tester.pump(Duration.zero);
+      check(tester.takeException()).isA<SocketException>();
+      check(httpClient.srcRequestCount).equals(1);
+
+      await store.addUser(eg.thirdUser); // any change to the store
+      await tester.pump(Duration.zero);
+      check(httpClient.srcRequestCount).equals(1);
+    });
+
     // TODO test _CopyLinkButton
     // TODO test thumbnail gets shown, then gets replaced when main image loads
     // TODO test image is scaled down to fit, but not up
@@ -836,4 +877,48 @@ void main() {
       check(platform.position).equals(position);
     });
   });
+}
+
+/// Serves [src] from the chunks added to [srcContent],
+/// with a content length of [srcLength],
+/// and other URLs as [FakeImageHttpClient] does.
+class _StreamingImageHttpClient extends FakeImageHttpClient {
+  _StreamingImageHttpClient(this.src, {required this.srcLength});
+
+  final Uri src;
+  final int srcLength;
+  final srcContent = StreamController<List<int>>();
+  int srcRequestCount = 0;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    if (url != src) return super.getUrl(url);
+    srcRequestCount++;
+    return _StreamingImageHttpClientRequest(
+      _StreamingImageHttpClientResponse(srcContent.stream, srcLength));
+  }
+}
+
+class _StreamingImageHttpClientRequest extends FakeImageHttpClientRequest {
+  _StreamingImageHttpClientRequest(this._response);
+
+  final FakeImageHttpClientResponse _response;
+
+  @override
+  FakeImageHttpClientResponse get response => _response;
+}
+
+class _StreamingImageHttpClientResponse extends FakeImageHttpClientResponse {
+  _StreamingImageHttpClientResponse(this._content, this.contentLength);
+
+  final Stream<List<int>> _content;
+
+  @override
+  final int contentLength;
+
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int> event)? onData, {Function? onError, void Function()? onDone, bool? cancelOnError}) {
+    return _content.listen(
+      onData, onDone: onDone, onError: onError, cancelOnError: cancelOnError);
+  }
 }
