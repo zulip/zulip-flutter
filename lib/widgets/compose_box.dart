@@ -320,6 +320,33 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     }
   }
 
+  /// Inserts [newText] in [text] on lines of its own, without empty lines.
+  ///
+  /// Assumes [newText] is not empty and consists entirely of complete lines
+  /// (each line ends with a newline).
+  ///
+  /// Inserts at [insertionIndex]. If that's in the middle of a line,
+  /// adds a line break before [newText].
+  ///
+  /// If a newline already follows, that newline ends [newText]'s last line
+  /// instead of adding another, so repeated calls don't leave empty lines.
+  void insertAsOwnLine(String newText) {
+    assert(newText.isNotEmpty);
+    assert(newText.endsWith('\n'));
+    final i = insertionIndex();
+    final textBefore = text.substring(0, i.start);
+    final paddingBefore = (textBefore.isEmpty || textBefore.endsWith('\n'))
+      ? '' // At start of input, or at the start of a line.
+      : '\n'; // After an incomplete line.
+    if (text.substring(i.start).startsWith('\n')) {
+      final partial = value.replaced(i,
+        paddingBefore + newText.substring(0, newText.length - 1));
+      value = partial.copyWith(selection: TextSelection.collapsed(offset: partial.selection.start + 1));
+    } else {
+      value = value.replaced(i, paddingBefore + newText);
+    }
+  }
+
   /// Tells the controller that a quote-and-reply has started.
   ///
   /// Returns an int "tag" that should be passed to registerQuoteAndReplyEnd on
@@ -376,7 +403,7 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     final placeholder = inlineLink(linkText, '');
     _uploads[tag] = (filename: filename, placeholder: placeholder);
     notifyListeners(); // _uploads change could affect validationErrors
-    value = value.replaced(insertionIndex(), '$placeholder\n\n');
+    insertAsOwnLine('$placeholder\n');
     return tag;
   }
 
@@ -389,13 +416,16 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     assert(val != null, 'registerUploadEnd called twice for same tag');
     final (:filename, :placeholder) = val!;
     final int startIndex = text.indexOf(placeholder);
-    final replacementRange = startIndex >= 0
-      ? TextRange(start: startIndex, end: startIndex + placeholder.length)
-      : insertionIndex();
-
-    value = value.replaced(
-      replacementRange,
-      url == null ? '' : inlineLink(filename, url));
+    final replacementText = url == null ? '' : inlineLink(filename, url);
+    if (startIndex >= 0) {
+      value = value.replaced(
+        TextRange(start: startIndex, end: startIndex + placeholder.length),
+        replacementText);
+    } else if (replacementText != '') {
+      // The placeholder is gone (e.g. the user deleted it),
+      // so put the link on its own line at the cursor.
+      insertAsOwnLine('$replacementText\n');
+    }
     _uploads.remove(tag);
     notifyListeners(); // _uploads change could affect validationErrors
   }
