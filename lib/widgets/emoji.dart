@@ -210,18 +210,37 @@ class ImageEmojiWidget extends StatelessWidget {
   /// Defaults to [ImageAnimationMode.animateConditionally].
   final ImageAnimationMode animationMode;
 
+  /// The [ImageProvider] this widget shows for [emojiDisplay],
+  /// given the same [animationMode].
+  ///
+  /// Use this to follow the image's loading, with [ImageProvider.resolve].
+  static ImageProvider imageProvider(
+    BuildContext context,
+    ImageEmojiDisplay emojiDisplay, {
+    ImageAnimationMode animationMode = ImageAnimationMode.animateConditionally,
+  }) {
+    return RealmContentNetworkImage.imageProvider(context,
+      _chooseUrl(context, emojiDisplay, animationMode));
+  }
+
+  static Uri _chooseUrl(
+    BuildContext context,
+    ImageEmojiDisplay emojiDisplay,
+    ImageAnimationMode animationMode,
+  ) {
+    return animationMode.shouldAnimate(context)
+      ? emojiDisplay.resolvedUrl
+      : (emojiDisplay.resolvedStillUrl ?? emojiDisplay.resolvedUrl);
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = textScaler.scale(this.size);
 
-    final resolvedUrl = animationMode.shouldAnimate(context)
-      ? emojiDisplay.resolvedUrl
-      : (emojiDisplay.resolvedStillUrl ?? emojiDisplay.resolvedUrl);
-
     return RealmContentNetworkImage(
       width: size, height: size,
       errorBuilder: errorBuilder,
-      resolvedUrl);
+      _chooseUrl(context, emojiDisplay, animationMode));
   }
 }
 
