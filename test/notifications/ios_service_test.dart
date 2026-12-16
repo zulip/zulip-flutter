@@ -50,7 +50,6 @@ void main() {
     if (addSelfAccount) {
       await addAccount(eg.selfAccount);
     }
-    addTearDown(IosNotificationService.debugReset);
     IosNotificationService.init();
   }
 

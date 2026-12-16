@@ -84,6 +84,12 @@ abstract class ZulipBinding {
     _instance = this;
   }
 
+  /// Whether the currently executing context is the main app,
+  /// as opposed to e.g. an iOS app extension.
+  ///
+  /// This is set by `mainInit` in lib/main.dart.
+  static bool isExecutingInMainApp = false;
+
   /// Get the app's singleton [GlobalStore],
   /// loading it asynchronously if not already loaded.
   ///

@@ -20,7 +20,6 @@ import '../api/backoff.dart';
 import '../api/route/realm.dart';
 import '../host/ios_native.g.dart';
 import '../log.dart';
-import '../notifications/ios_service.dart';
 import 'actions.dart';
 import 'autocomplete.dart';
 import 'binding.dart';
@@ -1289,7 +1288,7 @@ class LiveGlobalStore extends GlobalStore {
   /// sandbox.
   ///
   /// If the database file is not already in the iOS App Group container when
-  /// executing on the NotificationService target, it will throw an exception.
+  /// executing on any other target, it will throw an exception.
   /// Because it will not have access to the database file in the Runner
   /// target's files and thus it can't move the file.
   ///
@@ -1306,7 +1305,7 @@ class LiveGlobalStore extends GlobalStore {
       return containerDbFile;
     }
 
-    if (IosNotificationService.isExecutingInExtension) {
+    if (!ZulipBinding.isExecutingInMainApp) {
       // The database file hasn't been copied to iOS App Group container yet.
       throw Exception('Database file not found in the iOS App Group '
         'container.');
