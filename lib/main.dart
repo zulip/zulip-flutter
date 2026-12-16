@@ -30,6 +30,7 @@ void mainInit() {
   LicenseRegistry.addLicense(additionalLicenses);
   WidgetsFlutterBinding.ensureInitialized();
   LiveZulipBinding.ensureInitialized();
+  ZulipBinding.isExecutingInMainApp = true;
   NotificationService.instance.start();
   ShareService.start();
 }
