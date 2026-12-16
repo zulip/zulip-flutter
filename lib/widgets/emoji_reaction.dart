@@ -146,7 +146,7 @@ class ReactionChipsList extends StatelessWidget {
   }
 }
 
-class ReactionChip extends StatelessWidget {
+class ReactionChip extends StatefulWidget {
   final bool showName;
   final int messageId;
   final ReactionWithVotes reactionWithVotes;
@@ -158,11 +158,93 @@ class ReactionChip extends StatelessWidget {
     required this.reactionWithVotes,
   });
 
+  @override
+  State<ReactionChip> createState() => _ReactionChipState();
+}
+
+class _ReactionChipState extends State<ReactionChip> {
+  /// Whether this is an image emoji whose image failed to load,
+  /// so that a text emoji is being shown instead.
+  bool _imageFailed = false;
+
+  /// The emoji's image, if this is an image emoji.
+  ImageProvider? _imageProvider;
+  ImageStream? _imageStream;
+  late final _imageStreamListener = ImageStreamListener(_handleImageFrame,
+    onError: _handleImageError);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateImage();
+  }
+
+  @override
+  void didUpdateWidget(covariant ReactionChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateImage();
+  }
+
+  @override
+  void dispose() {
+    _stopListeningToImageStream();
+    super.dispose();
+  }
+
+  EmojiDisplay _emojiDisplay(PerAccountStore store) {
+    final reaction = widget.reactionWithVotes;
+    return store.emojiDisplayFor(
+      emojiType: reaction.reactionType,
+      emojiCode: reaction.emojiCode,
+      emojiName: reaction.emojiName,
+    ).resolve(store.userSettings);
+  }
+
+  /// Listen for whether the emoji's image loads, if this is an image emoji.
+  ///
+  /// Through the image cache, this follows the same download
+  /// as the [EmojiWidget] showing the image.
+  void _updateImage() {
+    final emojiDisplay = _emojiDisplay(PerAccountStoreWidget.of(context));
+    final imageProvider = emojiDisplay is ImageEmojiDisplay
+      ? ImageEmojiWidget.imageProvider(context, emojiDisplay)
+      : null;
+    // Resolve only a new provider: after a failed load,
+    // resolving again would start a new download.
+    if (imageProvider == _imageProvider) return;
+    _imageProvider = imageProvider;
+    _imageFailed = false;
+
+    _stopListeningToImageStream();
+    if (imageProvider == null) return;
+    final imageStream = imageProvider.resolve(createLocalImageConfiguration(context));
+    // Set this first: if the image has already loaded,
+    // the listener is called, and stops listening, right away.
+    _imageStream = imageStream;
+    imageStream.addListener(_imageStreamListener);
+  }
+
+  void _stopListeningToImageStream() {
+    _imageStream?.removeListener(_imageStreamListener);
+    _imageStream = null;
+  }
+
+  void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
+    imageInfo.dispose();
+    // Stop, so that an animated emoji doesn't keep decoding frames for us.
+    _stopListeningToImageStream();
+  }
+
+  void _handleImageError(Object exception, StackTrace? stackTrace) {
+    _stopListeningToImageStream();
+    setState(() => _imageFailed = true);
+  }
+
   // Linear in the number of voters (of course);
   // best to avoid calling this unless we know there are few voters.
   String _voterNames(PerAccountStore store, ZulipLocalizations zulipLocalizations) {
     final selfUserId = store.selfUserId;
-    final userIds = reactionWithVotes.userIds;
+    final userIds = widget.reactionWithVotes.userIds;
     final result = <String>[];
     if (userIds.contains(selfUserId)) {
       // Putting "You" first is helpful when this is used in the semantics label.
@@ -180,15 +262,15 @@ class ReactionChip extends StatelessWidget {
     final store = PerAccountStoreWidget.of(context);
     final zulipLocalizations = ZulipLocalizations.of(context);
 
-    final reactionType = reactionWithVotes.reactionType;
-    final emojiCode = reactionWithVotes.emojiCode;
-    final emojiName = reactionWithVotes.emojiName;
-    final userIds = reactionWithVotes.userIds;
+    final reactionType = widget.reactionWithVotes.reactionType;
+    final emojiCode = widget.reactionWithVotes.emojiCode;
+    final emojiName = widget.reactionWithVotes.emojiName;
+    final userIds = widget.reactionWithVotes.userIds;
 
     final selfVoted = userIds.contains(store.selfUserId);
     final String label;
     final String semanticsLabel;
-    if (showName) {
+    if (widget.showName) {
       final names = _voterNames(store, zulipLocalizations);
       label = names;
       semanticsLabel = zulipLocalizations.reactionChipLabel(emojiName, names);
@@ -217,11 +299,7 @@ class ReactionChip extends StatelessWidget {
     );
     final shape = StadiumBorder(side: borderSide);
 
-    final emojiDisplay = store.emojiDisplayFor(
-      emojiType: reactionType,
-      emojiCode: emojiCode,
-      emojiName: emojiName,
-    ).resolve(store.userSettings);
+    final emojiDisplay = _emojiDisplay(store);
 
     final emoji = EmojiWidget(
       emojiDisplay: emojiDisplay,
@@ -241,13 +319,13 @@ class ReactionChip extends StatelessWidget {
         highlightColor: highlightColor,
         onLongPress: () {
           showViewReactionsSheet(PageRoot.contextOf(context),
-            messageId: messageId,
+            messageId: widget.messageId,
             initialReactionType: reactionType,
             initialEmojiCode: emojiCode);
         },
         onTap: () {
           (selfVoted ? removeReaction : addReaction).call(store.connection,
-            messageId: messageId,
+            messageId: widget.messageId,
             reactionType: reactionType,
             emojiCode: emojiCode,
             emojiName: emojiName,
@@ -260,17 +338,22 @@ class ReactionChip extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final maxRowWidth = constraints.maxWidth;
-              // To give text emojis some room so they need fewer line breaks
-              // when the label is long.
-              // TODO(#433) This is a bit overzealous. The shorter width
-              //   won't be necessary when the text emoji is very short, or
-              //   in the near-universal case of small, square emoji (i.e.
-              //   Unicode and image emoji). But it's not simple to recognize
-              //   those cases here: we don't know at this point whether we'll
-              //   be showing a text emoji, because we use that for various
-              //   error conditions (including when an image fails to load,
-              //   which we learn about especially late).
-              final maxLabelWidth = (maxRowWidth - 6) * 0.75; // 6 is padding
+              // An image emoji becomes a text emoji if its image fails to load.
+              final asTextEmoji = emojiDisplay is TextEmojiDisplay || _imageFailed;
+              final double maxLabelWidth;
+              if (asTextEmoji) {
+                // Give the emoji some room so it needs fewer line breaks
+                // when the label is long.
+                // TODO This is a bit overzealous. The shorter width
+                //   won't be necessary when the text emoji is very short.
+                maxLabelWidth = (maxRowWidth - 6) * 0.75; // 6 is padding
+              } else {
+                // A Unicode or image emoji is a small square of known size,
+                // so the label can have all the width the emoji doesn't use.
+                final emojiWidth = _squareEmojiScalerClamped(context)
+                  .scale(_squareEmojiSize);
+                maxLabelWidth = maxRowWidth - emojiWidth - 12; // 12 is padding
+              }
 
               final labelScaler = _labelTextScalerClamped(context);
               return Row(
