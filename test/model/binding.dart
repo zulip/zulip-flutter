@@ -586,17 +586,26 @@ class TestZulipBinding extends ZulipBinding {
 
   /// The value that `hasPermission` on each recorder should return.
   ///
-  /// Ignored for a recorder whose [FakeAudioRecorder.hasPermissionResult]
-  /// is non-null.
+  ///
+  /// Ignored if [audioRecordingPermissionFuture] is non-null.
   bool audioRecordingPermissionGranted = true;
+
+  /// A future for `hasPermission` on each recorder to return,
+  /// for tests that need to control when the answer arrives.
+  Future<bool>? audioRecordingPermissionFuture;
 
   /// The exception that `start` on each recorder should throw.
   Object? audioRecordingStartException;
 
+  /// The exception that `stop` and `cancel` on each recorder should throw.
+  Object? audioRecordingStopException;
+
   void _resetAudioRecorders() {
     audioRecorders.clear();
     audioRecordingPermissionGranted = true;
+    audioRecordingPermissionFuture = null;
     audioRecordingStartException = null;
+    audioRecordingStopException = null;
   }
 
   @override
@@ -616,11 +625,6 @@ class FakeAudioRecorder implements AudioRecorder {
 
   final TestZulipBinding _binding;
 
-  /// What to return from [hasPermission], if not null.
-  ///
-  /// Tests can use this to control when the result becomes available.
-  Future<bool>? hasPermissionResult;
-
   /// The file to return from [stop].
   XFile recording = XFile.fromData(Uint8List.fromList(List.filled(1000, 1)),
     name: 'recording.m4a', mimeType: 'audio/mp4');
@@ -632,7 +636,8 @@ class FakeAudioRecorder implements AudioRecorder {
 
   @override
   Future<bool> hasPermission() async {
-    return hasPermissionResult ?? _binding.audioRecordingPermissionGranted;
+    return _binding.audioRecordingPermissionFuture
+      ?? _binding.audioRecordingPermissionGranted;
   }
 
   @override
@@ -647,6 +652,9 @@ class FakeAudioRecorder implements AudioRecorder {
   @override
   Future<XFile?> stop() async {
     assert(isRecording);
+    if (_binding.audioRecordingStopException != null) {
+      throw _binding.audioRecordingStopException!;
+    }
     isRecording = false;
     wasStopped = true;
     return recording;
@@ -654,6 +662,9 @@ class FakeAudioRecorder implements AudioRecorder {
 
   @override
   Future<void> cancel() async {
+    if (_binding.audioRecordingStopException != null) {
+      throw _binding.audioRecordingStopException!;
+    }
     isRecording = false;
     wasCanceled = true;
   }
