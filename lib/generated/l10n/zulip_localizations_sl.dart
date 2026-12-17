@@ -82,6 +82,10 @@ class ZulipLocalizationsSl extends ZulipLocalizations {
   String get permissionsNeededOpenSettings => 'Odpri nastavitve';
 
   @override
+  String get permissionsDeniedMicrophoneAccess =>
+      'To record a voice message, please grant Zulip additional permissions in Settings.';
+
+  @override
   String get permissionsDeniedCameraAccess =>
       'Za nalaganje slik v nastavitvah omogočite Zulipu dostop do kamere.';
 
@@ -647,6 +651,22 @@ class ZulipLocalizationsSl extends ZulipLocalizations {
 
   @override
   String get preparingEditMessageContentInput => 'Pripravljanje…';
+
+  @override
+  String get composeBoxVoiceMessageTooltip => 'Hold to record a voice message';
+
+  @override
+  String get composeBoxVoiceMessageHoldHint =>
+      'Hold the button to record a voice message. Release to send it.';
+
+  @override
+  String get composeBoxVoiceMessageSlideToCancel => 'Slide to cancel';
+
+  @override
+  String get composeBoxVoiceMessageReleaseToCancel => 'Release to cancel';
+
+  @override
+  String get composeBoxVoiceMessageSending => 'Sending voice message…';
 
   @override
   String get composeBoxSendTooltip => 'Pošlji';

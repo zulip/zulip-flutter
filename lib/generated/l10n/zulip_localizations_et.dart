@@ -83,6 +83,10 @@ class ZulipLocalizationsEt extends ZulipLocalizations {
   String get permissionsNeededOpenSettings => 'Ava seadistused';
 
   @override
+  String get permissionsDeniedMicrophoneAccess =>
+      'To record a voice message, please grant Zulip additional permissions in Settings.';
+
+  @override
   String get permissionsDeniedCameraAccess =>
       'Pildi üleslaadimiseks anna Zulipile seadistustest täiendavad õigused.';
 
@@ -637,6 +641,22 @@ class ZulipLocalizationsEt extends ZulipLocalizations {
 
   @override
   String get preparingEditMessageContentInput => 'Valmistun…';
+
+  @override
+  String get composeBoxVoiceMessageTooltip => 'Hold to record a voice message';
+
+  @override
+  String get composeBoxVoiceMessageHoldHint =>
+      'Hold the button to record a voice message. Release to send it.';
+
+  @override
+  String get composeBoxVoiceMessageSlideToCancel => 'Slide to cancel';
+
+  @override
+  String get composeBoxVoiceMessageReleaseToCancel => 'Release to cancel';
+
+  @override
+  String get composeBoxVoiceMessageSending => 'Sending voice message…';
 
   @override
   String get composeBoxSendTooltip => 'Saada';

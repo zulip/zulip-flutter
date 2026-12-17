@@ -291,6 +291,12 @@ abstract class ZulipLocalizations {
   /// **'Open settings'**
   String get permissionsNeededOpenSettings;
 
+  /// Message for dialog asking the user to grant permissions for microphone access.
+  ///
+  /// In en, this message translates to:
+  /// **'To record a voice message, please grant Zulip additional permissions in Settings.'**
+  String get permissionsDeniedMicrophoneAccess;
+
   /// Message for dialog asking the user to grant permissions for camera access.
   ///
   /// In en, this message translates to:
@@ -1192,6 +1198,36 @@ abstract class ZulipLocalizations {
   /// In en, this message translates to:
   /// **'Preparing…'**
   String get preparingEditMessageContentInput;
+
+  /// Tooltip for the compose-box button that records a voice message, shown in place of the send button when there is no message to send.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to record a voice message'**
+  String get composeBoxVoiceMessageTooltip;
+
+  /// Message shown briefly when the user taps the voice-message button without holding it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the button to record a voice message. Release to send it.'**
+  String get composeBoxVoiceMessageHoldHint;
+
+  /// Hint shown while recording a voice message, saying how to discard the recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get composeBoxVoiceMessageSlideToCancel;
+
+  /// Hint shown while recording a voice message, when releasing the button would discard the recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to cancel'**
+  String get composeBoxVoiceMessageReleaseToCancel;
+
+  /// Message shown in the compose box while a recorded voice message is being uploaded and sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending voice message…'**
+  String get composeBoxVoiceMessageSending;
 
   /// Tooltip for send button in compose box.
   ///

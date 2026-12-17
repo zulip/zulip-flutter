@@ -88,6 +88,10 @@
   "@permissionsNeededOpenSettings": {
     "description": "Button label for permissions dialog button that opens the system settings screen."
   },
+  "permissionsDeniedMicrophoneAccess": "To record a voice message, please grant Zulip additional permissions in Settings.",
+  "@permissionsDeniedMicrophoneAccess": {
+    "description": "Message for dialog asking the user to grant permissions for microphone access."
+  },
   "permissionsDeniedCameraAccess": "To upload an image, please grant Zulip additional permissions in Settings.",
   "@permissionsDeniedCameraAccess": {
     "description": "Message for dialog asking the user to grant permissions for camera access."
@@ -749,6 +753,26 @@
   "preparingEditMessageContentInput": "Preparing…",
   "@preparingEditMessageContentInput": {
     "description": "Hint text for content input when the compose box is preparing to edit a message."
+  },
+  "composeBoxVoiceMessageTooltip": "Hold to record a voice message",
+  "@composeBoxVoiceMessageTooltip": {
+    "description": "Tooltip for the compose-box button that records a voice message, shown in place of the send button when there is no message to send."
+  },
+  "composeBoxVoiceMessageHoldHint": "Hold the button to record a voice message. Release to send it.",
+  "@composeBoxVoiceMessageHoldHint": {
+    "description": "Message shown briefly when the user taps the voice-message button without holding it."
+  },
+  "composeBoxVoiceMessageSlideToCancel": "Slide to cancel",
+  "@composeBoxVoiceMessageSlideToCancel": {
+    "description": "Hint shown while recording a voice message, saying how to discard the recording."
+  },
+  "composeBoxVoiceMessageReleaseToCancel": "Release to cancel",
+  "@composeBoxVoiceMessageReleaseToCancel": {
+    "description": "Hint shown while recording a voice message, when releasing the button would discard the recording."
+  },
+  "composeBoxVoiceMessageSending": "Sending voice message…",
+  "@composeBoxVoiceMessageSending": {
+    "description": "Message shown in the compose box while a recorded voice message is being uploaded and sent."
   },
   "composeBoxSendTooltip": "Send",
   "@composeBoxSendTooltip":  {

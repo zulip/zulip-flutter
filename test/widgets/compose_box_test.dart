@@ -24,6 +24,7 @@ import 'package:zulip/model/message.dart';
 import 'package:zulip/model/narrow.dart';
 import 'package:zulip/model/store.dart';
 import 'package:zulip/model/typing_status.dart';
+import 'package:zulip/model/voice_message.dart';
 import 'package:zulip/widgets/app.dart';
 import 'package:zulip/widgets/button.dart';
 import 'package:zulip/widgets/color.dart';
@@ -156,8 +157,13 @@ void main() {
     (widget) => widget is TextField && widget.controller is ComposeContentController);
 
   /// Set the content input's text to [content], using [WidgetTester.enterText].
+  ///
+  /// This also pumps a frame, so that the button for sending the message
+  /// (which the voice-message button replaces when there's no content)
+  /// is there to be tapped.
   Future<void> enterContent(WidgetTester tester, String content) async {
     await tester.enterText(contentInputFinder, content);
+    await tester.pump();
   }
 
   void checkContentInputValue(WidgetTester tester, String expected) {
@@ -1199,6 +1205,368 @@ void main() {
     });
   });
 
+  group('voice messages', () {
+    final channel = eg.stream();
+    final micButton = find.byIcon(Icons.mic);
+    final uploadUrl = '/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/voice-message.m4a';
+
+    Future<void> prepare(WidgetTester tester, {
+      Narrow? narrow,
+      int? zulipFeatureLevel,
+      RealmTopicsPolicy? realmTopicsPolicy,
+    }) async {
+      TypingNotifier.debugEnable = false;
+      addTearDown(TypingNotifier.debugReset);
+      MessageStoreImpl.debugOutboxEnable = false;
+      addTearDown(MessageStoreImpl.debugReset);
+      await prepareComposeBox(tester,
+        narrow: narrow ?? TopicNarrow(channel.streamId, eg.t('some topic')),
+        subscriptions: [eg.subscription(channel)],
+        zulipFeatureLevel: zulipFeatureLevel,
+        realmTopicsPolicy: realmTopicsPolicy);
+    }
+
+    /// Press and hold the mic button.
+    Future<TestGesture> pressMic(WidgetTester tester) async {
+      final gesture = await tester.startGesture(tester.getCenter(micButton));
+      await tester.pump();
+      return gesture;
+    }
+
+    void prepareUploadAndSend() {
+      connection.prepare(json: UploadFileResult(url: uploadUrl).toJson());
+      connection.prepare(json: SendMessageResult(id: 123).toJson());
+    }
+
+    final filenameRegexp = RegExp(r'^voice-message-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.m4a$');
+
+    testWidgets('mic button when there is nothing to send, send button otherwise', (tester) async {
+      await prepare(tester);
+      check(micButton).findsOne();
+      check(sendButtonFinder).findsNothing();
+
+      await enterContent(tester, 'hello');
+      check(micButton).findsNothing();
+      check(sendButtonFinder).findsOne();
+
+      await enterContent(tester, '  \n');
+      check(micButton).findsOne();
+      check(sendButtonFinder).findsNothing();
+    });
+
+    testWidgets('hold, release: uploads the recording and sends it', (tester) async {
+      await prepare(tester);
+      prepareUploadAndSend();
+
+      final gesture = await pressMic(tester);
+      final recorder = testBinding.audioRecorders.single;
+      check(recorder.isRecording).isTrue();
+      tester.widget(find.text('Slide to cancel'));
+      tester.widget(find.text('0:00'));
+      // The attach buttons make way for the status.
+      check(find.byIcon(ZulipIcons.attach_file)).findsNothing();
+
+      await tester.pump(const Duration(seconds: 3));
+      tester.widget(find.text('0:03'));
+
+      await gesture.up();
+      await tester.pump(Duration.zero);
+      check(recorder.wasStopped).isTrue();
+      await tester.pump(Duration.zero);
+
+      final [uploadRequest, sendRequest] = connection.takeRequests();
+      check(uploadRequest).isA<http.MultipartRequest>()
+        ..method.equals('POST')
+        ..url.path.equals('/api/v1/user_uploads')
+        ..files.single.which((it) => it
+          ..field.equals('file')
+          ..length.equals(1000)
+          ..filename.which((it) => it.isNotNull().matchesPattern(filenameRegexp))
+          ..contentType.asString.equals('audio/mp4'));
+
+      final filename = (uploadRequest as http.MultipartRequest).files.single.filename!;
+      check(sendRequest).isA<http.Request>()
+        ..method.equals('POST')
+        ..url.path.equals('/api/v1/messages')
+        ..bodyFields.deepEquals({
+            'type': 'channel',
+            'to': '${channel.streamId}',
+            'topic': 'some topic',
+            'content': '![$filename]($uploadUrl)',
+            'read_by_sender': 'true',
+          });
+
+      check(recorder.isDisposed).isTrue();
+      check(micButton).findsOne();
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+      check(controller!.content.text).isEmpty();
+    });
+
+    testWidgets('while sending, shows progress', (tester) async {
+      await prepare(tester);
+      connection.prepare(delay: const Duration(seconds: 5),
+        json: UploadFileResult(url: uploadUrl).toJson());
+      connection.prepare(json: SendMessageResult(id: 123).toJson());
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await gesture.up();
+      await tester.pump(const Duration(seconds: 1));
+      tester.widget(find.text('Sending voice message…'));
+      check(find.byIcon(ZulipIcons.attach_file)).findsNothing();
+
+      await tester.pump(const Duration(seconds: 5));
+      check(find.text('Sending voice message…')).findsNothing();
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+    });
+
+    testWidgets('direct message destination', (tester) async {
+      final otherUser = eg.otherUser;
+      await prepareComposeBox(tester,
+        narrow: DmNarrow.withUser(otherUser.userId, selfUserId: eg.selfUser.userId),
+        otherUsers: [otherUser]);
+      TypingNotifier.debugEnable = false;
+      addTearDown(TypingNotifier.debugReset);
+      MessageStoreImpl.debugOutboxEnable = false;
+      addTearDown(MessageStoreImpl.debugReset);
+      prepareUploadAndSend();
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await gesture.up();
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+
+      check(connection.lastRequest).isA<http.Request>()
+        ..url.path.equals('/api/v1/messages')
+        ..bodyFields['type'].equals('direct')
+        ..bodyFields['to'].equals(jsonEncode(
+          [eg.selfUser.userId, otherUser.userId]..sort()));
+    });
+
+    testWidgets('older server: sends a link, not an audio player', (tester) async {
+      await prepare(tester, zulipFeatureLevel: 404);
+      prepareUploadAndSend();
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await gesture.up();
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+
+      check((connection.lastRequest as http.Request).bodyFields['content'])
+        .isNotNull().matchesPattern(
+          RegExp(r'^\[voice-message-[\d-]+\.m4a\]\(' + RegExp.escape(uploadUrl) + r'\)$'));
+    });
+
+    testWidgets('slide to cancel', (tester) async {
+      await prepare(tester);
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+      final recorder = testBinding.audioRecorders.single;
+
+      await gesture.moveBy(const Offset(-40, 0));
+      await tester.pump();
+      tester.widget(find.text('Slide to cancel'));
+
+      await gesture.moveBy(const Offset(-80, 0));
+      await tester.pump();
+      tester.widget(find.text('Release to cancel'));
+
+      // Sliding back un-arms the cancel.
+      await gesture.moveBy(const Offset(100, 0));
+      await tester.pump();
+      tester.widget(find.text('Slide to cancel'));
+
+      await gesture.moveBy(const Offset(-100, 0));
+      await tester.pump();
+      await gesture.up();
+      await tester.pump(Duration.zero);
+
+      check(recorder.wasCanceled).isTrue();
+      check(recorder.wasStopped).isFalse();
+      check(recorder.isDisposed).isTrue();
+      check(connection.takeRequests()).isEmpty();
+      checkNoDialog(tester);
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+    });
+
+    testWidgets('pointer canceled: discards the recording', (tester) async {
+      await prepare(tester);
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+
+      await gesture.cancel();
+      await tester.pump(Duration.zero);
+
+      check(testBinding.audioRecorders.single.wasCanceled).isTrue();
+      check(connection.takeRequests()).isEmpty();
+    });
+
+    testWidgets('too short: no recording, with a hint', (tester) async {
+      final reportedErrors = <String?>[];
+      reportErrorToUserBriefly = (message, {details}) => reportedErrors.add(message);
+      addTearDown(() => reportErrorToUserBriefly = defaultReportErrorToUserBriefly);
+      await prepare(tester);
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await tester.pump(Duration.zero);
+
+      check(testBinding.audioRecorders.single.wasStopped).isFalse();
+      check(connection.takeRequests()).isEmpty();
+      check(reportedErrors).deepEquals([
+        'Hold the button to record a voice message. Release to send it.']);
+    });
+
+    testWidgets('permission denied: offers to open settings', (tester) async {
+      await prepare(tester);
+      testBinding.audioRecordingPermissionGranted = false;
+
+      final gesture = await pressMic(tester);
+      await gesture.up();
+      await tester.pump(Duration.zero);
+
+      final zulipLocalizations = GlobalLocalizations.zulipLocalizations;
+      checkSuggestedActionDialog(tester,
+        expectedTitle: zulipLocalizations.permissionsNeededTitle,
+        expectedMessage: zulipLocalizations.permissionsDeniedMicrophoneAccess,
+        expectedActionButtonText: zulipLocalizations.permissionsNeededOpenSettings);
+      check(testBinding.audioRecorders.single.isRecording).isFalse();
+      check(connection.takeRequests()).isEmpty();
+    });
+
+    testWidgets('released while the permission request is showing', (tester) async {
+      await prepare(tester);
+      final permission = Completer<bool>();
+      testBinding.audioRecordingPermissionFuture = permission.future;
+
+      final gesture = await pressMic(tester);
+      await gesture.up();
+      await tester.pump();
+      permission.complete(true);
+      await tester.pump();
+
+      final recorder = testBinding.audioRecorders.single;
+      check(recorder.isRecording).isFalse();
+      check(recorder.wasStopped).isFalse();
+      check(connection.takeRequests()).isEmpty();
+      checkNoDialog(tester);
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+    });
+
+    testWidgets('recorder fails to start: error dialog', (tester) async {
+      await prepare(tester);
+      testBinding.audioRecordingStartException = Exception('no microphone');
+
+      final gesture = await pressMic(tester);
+      await gesture.up();
+      await tester.pump(Duration.zero);
+
+      checkErrorDialog(tester,
+        expectedTitle: 'Error',
+        expectedMessage: 'Exception: no microphone');
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+    });
+
+    testWidgets('recorder fails to stop: error dialog, nothing sent', (tester) async {
+      await prepare(tester);
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 3));
+      testBinding.audioRecordingStopException = Exception('stop failed');
+      await gesture.up();
+      await tester.pump(Duration.zero);
+
+      checkErrorDialog(tester,
+        expectedTitle: 'Error',
+        expectedMessage: 'Exception: stop failed');
+      check(connection.takeRequests()).isEmpty();
+      check(testBinding.audioRecorders.single.isDisposed).isTrue();
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+    });
+
+    testWidgets('topic required but empty: error dialog, nothing recorded', (tester) async {
+      await prepare(tester,
+        narrow: ChannelNarrow(channel.streamId),
+        realmTopicsPolicy: RealmTopicsPolicy.disableEmptyTopic);
+
+      final gesture = await pressMic(tester);
+      await gesture.up();
+      await tester.pump(Duration.zero);
+
+      checkErrorDialog(tester,
+        expectedTitle: 'Message not sent',
+        expectedMessage: 'Topics are required in this channel.');
+      check(testBinding.audioRecorders).isEmpty();
+    });
+
+    testWidgets('app goes to the background: discards the recording', (tester) async {
+      await prepare(tester);
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      check(testBinding.audioRecorders.single.isRecording).isTrue();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      check(testBinding.audioRecorders.single.wasCanceled).isTrue();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      check(find.byIcon(ZulipIcons.attach_file)).findsOne();
+
+      await gesture.up();
+      await tester.pump(Duration.zero);
+      check(connection.takeRequests()).isEmpty();
+    });
+
+    testWidgets('maximum duration: sends what has been recorded', (tester) async {
+      await prepare(tester);
+      prepareUploadAndSend();
+
+      final gesture = await pressMic(tester);
+      await tester.pump(VoiceMessageRecorder.maxDuration + const Duration(seconds: 1));
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+
+      check(testBinding.audioRecorders.single.wasStopped).isTrue();
+      check(connection.takeRequests().map((r) => r.url.path)).deepEquals(
+        ['/api/v1/user_uploads', '/api/v1/messages']);
+
+      // The user letting go afterward has no further effect.
+      await gesture.up();
+      await tester.pump();
+      check(connection.takeRequests()).isEmpty();
+    });
+
+    testWidgets('upload fails: error dialog, nothing sent', (tester) async {
+      await prepare(tester);
+      connection.prepare(httpStatus: 413, json: {
+        'code': 'BAD_REQUEST', 'msg': 'File too big', 'result': 'error'});
+
+      final gesture = await pressMic(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await gesture.up();
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+
+      final [uploadRequest] = connection.takeRequests();
+      final filename = (uploadRequest as http.MultipartRequest).files.single.filename!;
+      checkErrorDialog(tester,
+        expectedTitle: 'Failed to upload file: $filename',
+        expectedMessage: 'ZulipApiException: 413 uploadFile: File too big');
+      check(testBinding.audioRecorders.single.isDisposed).isTrue();
+    });
+  });
+
   group('sending to empty topic', () {
     late ZulipStream channel;
 
@@ -1223,7 +1591,7 @@ void main() {
         zulipFeatureLevel: zulipFeatureLevel);
 
       await enterTopic(tester, narrow: narrow, topic: topicInputText);
-      await tester.enterText(contentInputFinder, 'test content');
+      await enterContent(tester, 'test content');
       await tester.tap(sendButtonFinder);
       await tester.pump();
     }

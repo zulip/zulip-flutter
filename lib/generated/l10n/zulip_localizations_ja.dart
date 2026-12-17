@@ -81,6 +81,10 @@ class ZulipLocalizationsJa extends ZulipLocalizations {
   String get permissionsNeededOpenSettings => '設定を開く';
 
   @override
+  String get permissionsDeniedMicrophoneAccess =>
+      'To record a voice message, please grant Zulip additional permissions in Settings.';
+
+  @override
   String get permissionsDeniedCameraAccess =>
       '画像をアップロードするには、[設定] でZulipに追加の権限を付与してください。';
 
@@ -610,6 +614,22 @@ class ZulipLocalizationsJa extends ZulipLocalizations {
 
   @override
   String get preparingEditMessageContentInput => '準備中…';
+
+  @override
+  String get composeBoxVoiceMessageTooltip => 'Hold to record a voice message';
+
+  @override
+  String get composeBoxVoiceMessageHoldHint =>
+      'Hold the button to record a voice message. Release to send it.';
+
+  @override
+  String get composeBoxVoiceMessageSlideToCancel => 'Slide to cancel';
+
+  @override
+  String get composeBoxVoiceMessageReleaseToCancel => 'Release to cancel';
+
+  @override
+  String get composeBoxVoiceMessageSending => 'Sending voice message…';
 
   @override
   String get composeBoxSendTooltip => '送信';
