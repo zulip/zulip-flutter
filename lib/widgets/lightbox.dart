@@ -370,10 +370,14 @@ class VideoDurationLabel extends StatelessWidget {
   const VideoDurationLabel(this.duration, {
     super.key,
     this.semanticsLabel,
+    this.style,
   });
 
   final Duration duration;
   final String? semanticsLabel;
+
+  /// The text style, defaulting to white text for the lightbox.
+  final TextStyle? style;
 
   @visibleForTesting
   static String formatDuration(Duration value) {
@@ -387,7 +391,7 @@ class VideoDurationLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(formatDuration(duration),
       semanticsLabel: semanticsLabel,
-      style: const TextStyle(color: Colors.white));
+      style: style ?? const TextStyle(color: Colors.white));
   }
 }
 
