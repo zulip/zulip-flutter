@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart' as connectivity_plus;
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart' as connectivity_plus_platform;
@@ -12,6 +13,9 @@ import 'package:image_picker/image_picker.dart' as image_picker;
 import 'package:image_picker_android/image_picker_android.dart' as image_picker_android;
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart' as image_picker_platform;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart' as path_provider;
+import 'package:record/record.dart' as record;
 import 'package:sodium/sodium.dart';
 import 'package:url_launcher/url_launcher.dart' as url_launcher;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
@@ -287,6 +291,47 @@ abstract class ZulipBinding {
   ///   https://developer.apple.com/documentation/uikit/uiapplication/1623070-idletimerdisabled
   ///   https://github.com/fluttercommunity/wakelock_plus/blob/5ca5243e7894830ce289fc367bc5fdec27c7f0cf/wakelock_plus/ios/Classes/WakelockPlusPlugin.m
   Future<void> toggleWakelock({required bool enable});
+
+  /// Creates a recorder of audio from the device's microphone,
+  /// via package:record.
+  ///
+  /// The caller must call [AudioRecorder.dispose] when done with it.
+  AudioRecorder createAudioRecorder();
+}
+
+/// A recorder of audio from the device's microphone.
+///
+/// This wraps [record.AudioRecorder], and also takes care of the temporary
+/// file that holds the recording.
+///
+/// A single instance is meant for a single recording:
+/// call [start], then either [stop] or [cancel], then [dispose].
+abstract class AudioRecorder {
+  /// Whether the app may record audio,
+  /// asking the user for permission if they haven't yet been asked.
+  ///
+  /// This wraps [record.AudioRecorder.hasPermission].
+  Future<bool> hasPermission();
+
+  /// Starts recording, as AAC audio in an MPEG-4 container
+  /// (with MIME type `audio/mp4`, and file extension `.m4a`).
+  ///
+  /// This format is one that every major browser can play.
+  Future<void> start();
+
+  /// Ends the recording, giving the file with the result.
+  ///
+  /// The file is deleted when this recorder is disposed.
+  Future<image_picker.XFile?> stop();
+
+  /// Ends the recording and discards what was recorded.
+  Future<void> cancel();
+
+  /// Releases the resources used by this recorder,
+  /// including the file with the recording, if any.
+  ///
+  /// Also ends any recording in progress.
+  Future<void> dispose();
 }
 
 /// Like [device_info_plus.BaseDeviceInfo], but without things we don't use.
@@ -680,5 +725,56 @@ class LiveZulipBinding extends ZulipBinding {
   @override
   Future<void> toggleWakelock({required bool enable}) async {
     return wakelock_plus.WakelockPlus.toggle(enable: enable);
+  }
+
+  @override
+  AudioRecorder createAudioRecorder() => _LiveAudioRecorder();
+}
+
+class _LiveAudioRecorder implements AudioRecorder {
+  final record.AudioRecorder _recorder = record.AudioRecorder();
+
+  String? _path;
+
+  @override
+  Future<bool> hasPermission() => _recorder.hasPermission();
+
+  @override
+  Future<void> start() async {
+    final directory = await path_provider.getTemporaryDirectory();
+    _path = path.join(directory.path,
+      'voice-message-${DateTime.now().microsecondsSinceEpoch}.m4a');
+    await _recorder.start(
+      // A mono recording at this bit rate sounds fine for speech,
+      // and comes to about half a megabyte per minute.
+      const record.RecordConfig(
+        encoder: record.AudioEncoder.aacLc,
+        bitRate: 64000,
+        sampleRate: 44100,
+        numChannels: 1),
+      path: _path!);
+  }
+
+  @override
+  Future<image_picker.XFile?> stop() async {
+    final resultPath = await _recorder.stop();
+    if (resultPath == null) return null;
+    return image_picker.XFile(resultPath, mimeType: 'audio/mp4');
+  }
+
+  @override
+  Future<void> cancel() => _recorder.cancel();
+
+  @override
+  Future<void> dispose() async {
+    await _recorder.dispose();
+    final filePath = _path;
+    if (filePath != null) {
+      try {
+        await File(filePath).delete();
+      } on FileSystemException {
+        // The file may already be gone, e.g. if the recording was canceled.
+      }
+    }
   }
 }
