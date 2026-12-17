@@ -1349,24 +1349,33 @@ class _SendButtonState extends State<_SendButton> {
     return result;
   }
 
+  /// Tells the user what's wrong with the input, in an error dialog.
+  ///
+  /// If [includeContentErrors] is false, only the topic's problems are listed.
+  void _showValidationErrors({bool includeContentErrors = true}) {
+    final controller = widget.controller;
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    final store = PerAccountStoreWidget.of(context);
+    List<String> validationErrorMessages = [
+      for (final error in (controller is StreamComposeBoxController
+                            ? controller.topic.validationErrors
+                            : const <TopicValidationError>[]))
+        error.message(zulipLocalizations, maxLength: store.maxTopicLength),
+      if (includeContentErrors)
+        for (final error in controller.content.validationErrors)
+          error.message(zulipLocalizations),
+    ];
+    showErrorDialog(
+      context: context,
+      title: zulipLocalizations.errorMessageNotSent,
+      message: validationErrorMessages.join('\n\n'));
+  }
+
   void _send() async {
     final controller = widget.controller;
 
     if (_hasValidationErrors) {
-      final zulipLocalizations = ZulipLocalizations.of(context);
-      final store = PerAccountStoreWidget.of(context);
-      List<String> validationErrorMessages = [
-        for (final error in (controller is StreamComposeBoxController
-                              ? controller.topic.validationErrors
-                              : const <TopicValidationError>[]))
-          error.message(zulipLocalizations, maxLength: store.maxTopicLength),
-        for (final error in controller.content.validationErrors)
-          error.message(zulipLocalizations),
-      ];
-      showErrorDialog(
-        context: context,
-        title: zulipLocalizations.errorMessageNotSent,
-        message: validationErrorMessages.join('\n\n'));
+      _showValidationErrors();
       return;
     }
 
@@ -1375,6 +1384,14 @@ class _SendButtonState extends State<_SendButton> {
 
     controller.content.clear();
 
+    await _sendMessage(destination: destination, content: content);
+  }
+
+  /// Sends a message, reporting any error to the user.
+  Future<void> _sendMessage({
+    required MessageDestination destination,
+    required String content,
+  }) async {
     try {
       final store = PerAccountStoreWidget.of(context);
       await store.sendMessage(destination: destination, content: content);
