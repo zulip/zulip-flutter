@@ -257,6 +257,20 @@ String inlineLink(String visibleText, String destination) {
   return '[$visibleText]($destination)';
 }
 
+/// https://zulip.com/api/message-formatting#images
+///
+/// The syntax for an image, or for an audio player, for an uploaded file.
+/// The server chooses which of those to make, according to the file's type;
+/// for a file of some other type, it makes a link.
+///
+/// Servers before Zulip 11 (feature level 405) don't support this
+/// syntax for audio files; use [inlineLink] for those.
+///
+/// The same caveats apply as for [inlineLink], for [title] and [destination].
+String inlineMedia(String title, String destination) {
+  return '!${inlineLink(title, destination)}';
+}
+
 /// What we show while fetching the target message's raw Markdown.
 ///
 /// Like [quoteAndReply], but the message content is replaced with a placeholder.
