@@ -793,6 +793,21 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
   String get lightboxCopyLinkTooltip => 'Copia collegamento';
 
   @override
+  String get audioPlayerPlayTooltip => 'Play';
+
+  @override
+  String get audioPlayerPauseTooltip => 'Pause';
+
+  @override
+  String get audioPlayerOpenInBrowserTooltip => 'Open in browser';
+
+  @override
+  String get audioPlayerCurrentPosition => 'Current position';
+
+  @override
+  String get audioPlayerDuration => 'Audio duration';
+
+  @override
   String get lightboxVideoCurrentPosition => 'Posizione corrente';
 
   @override
@@ -929,6 +944,13 @@ class ZulipLocalizationsIt extends ZulipLocalizations {
   @override
   String get errorVideoPlayerFailedTryBrowser =>
       'Prova invece ad aprirlo nel tuo browser.';
+
+  @override
+  String get errorAudioPlayerFailed => 'Unable to play the audio.';
+
+  @override
+  String get errorAudioPlayerFailedTryBrowser =>
+      'Try opening it in your browser instead.';
 
   @override
   String get dialogOpenInBrowser => 'Apri nel browser';

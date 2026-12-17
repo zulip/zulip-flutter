@@ -788,6 +788,21 @@ class ZulipLocalizationsUk extends ZulipLocalizations {
   String get lightboxCopyLinkTooltip => 'Копіювати посилання';
 
   @override
+  String get audioPlayerPlayTooltip => 'Play';
+
+  @override
+  String get audioPlayerPauseTooltip => 'Pause';
+
+  @override
+  String get audioPlayerOpenInBrowserTooltip => 'Open in browser';
+
+  @override
+  String get audioPlayerCurrentPosition => 'Current position';
+
+  @override
+  String get audioPlayerDuration => 'Audio duration';
+
+  @override
   String get lightboxVideoCurrentPosition => 'Поточна позиція';
 
   @override
@@ -923,6 +938,13 @@ class ZulipLocalizationsUk extends ZulipLocalizations {
 
   @override
   String get errorVideoPlayerFailedTryBrowser =>
+      'Try opening it in your browser instead.';
+
+  @override
+  String get errorAudioPlayerFailed => 'Unable to play the audio.';
+
+  @override
+  String get errorAudioPlayerFailedTryBrowser =>
       'Try opening it in your browser instead.';
 
   @override

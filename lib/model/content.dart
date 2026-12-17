@@ -1236,6 +1236,41 @@ class MathInlineNode extends MathNode implements InlineContentNode {
   });
 }
 
+/// An audio player, from an `<audio>` element.
+///
+/// The server produces this for the `![title](url)` syntax
+/// when the URL is for an audio file of a supported type;
+/// see `AudioInlineProcessor` in zulip:zerver/lib/markdown/__init__.py .
+class AudioNode extends InlineContentNode {
+  const AudioNode({super.debugHtmlNode, required this.srcUrl, required this.title});
+
+  /// The URL of the audio file, as in the `src` attribute.
+  ///
+  /// This may be relative to the realm URL, like for any other upload.
+  final String srcUrl;
+
+  /// The name to show for the file.
+  ///
+  /// This is the `title` attribute if the server gave one,
+  /// and otherwise the last segment of [srcUrl].
+  final String title;
+
+  @override
+  bool operator ==(Object other) {
+    return other is AudioNode && other.srcUrl == srcUrl && other.title == title;
+  }
+
+  @override
+  int get hashCode => Object.hash('AudioNode', srcUrl, title);
+
+  @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(StringProperty('srcUrl', srcUrl));
+    properties.add(StringProperty('title', title));
+  }
+}
+
 class GlobalTimeNode extends InlineContentNode {
   const GlobalTimeNode({super.debugHtmlNode, required this.datetime});
 
@@ -1539,11 +1574,7 @@ class _ZulipInlineContentParser {
         _ => Uri.tryParse(srcAttr)?.pathSegments.lastOrNull ?? srcAttr,
       };
 
-      final link = LinkNode(
-        url: srcAttr,
-        nodes: [TextNode(title)]);
-      (_linkNodes ??= []).add(link);
-      return link;
+      return AudioNode(srcUrl: srcAttr, title: title, debugHtmlNode: debugHtmlNode);
     }
 
     if (localName == 'span' && className == 'katex') {

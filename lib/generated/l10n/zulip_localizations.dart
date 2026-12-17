@@ -1433,6 +1433,36 @@ abstract class ZulipLocalizations {
   /// **'Copy link'**
   String get lightboxCopyLinkTooltip;
 
+  /// Tooltip for the play button of an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get audioPlayerPlayTooltip;
+
+  /// Tooltip for the pause button of an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get audioPlayerPauseTooltip;
+
+  /// Tooltip for the button, shown in place of the play button of an audio player in a message, that opens the audio file in the browser after it failed to play.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get audioPlayerOpenInBrowserTooltip;
+
+  /// The current playback position of an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Current position'**
+  String get audioPlayerCurrentPosition;
+
+  /// The total duration of the audio in an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio duration'**
+  String get audioPlayerDuration;
+
   /// The current playback position of the video playing in the lightbox.
   ///
   /// In en, this message translates to:
@@ -1646,6 +1676,18 @@ abstract class ZulipLocalizations {
   /// In en, this message translates to:
   /// **'Try opening it in your browser instead.'**
   String get errorVideoPlayerFailedTryBrowser;
+
+  /// Error message when an audio file fails to play.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to play the audio.'**
+  String get errorAudioPlayerFailed;
+
+  /// Body of a dialog suggesting the user open an audio file in the browser, after the app's audio player failed to play it.
+  ///
+  /// In en, this message translates to:
+  /// **'Try opening it in your browser instead.'**
+  String get errorAudioPlayerFailedTryBrowser;
 
   /// Button label to confirm opening a link in the browser.
   ///
