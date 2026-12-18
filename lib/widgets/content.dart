@@ -13,6 +13,7 @@ import '../generated/l10n/zulip_localizations.dart';
 import '../model/content.dart';
 import '../model/internal_link.dart';
 import 'actions.dart';
+import 'audio.dart';
 import 'code_block.dart';
 import 'dialog.dart';
 import 'icons.dart';
@@ -1186,6 +1187,10 @@ class _InlineContentBuilder {
       case InlineImageNode():
         return WidgetSpan(alignment: PlaceholderAlignment.middle,
           child: InlineImage(node: node, ambientTextStyle: widget.style));
+
+      case AudioNode():
+        return WidgetSpan(alignment: PlaceholderAlignment.middle,
+          child: MessageAudioPlayer(node: node));
 
       case MathInlineNode():
         final nodes = node.nodes;

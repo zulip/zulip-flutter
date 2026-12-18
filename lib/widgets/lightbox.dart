@@ -9,6 +9,7 @@ import '../generated/l10n/zulip_localizations.dart';
 import '../log.dart';
 import '../model/binding.dart';
 import '../model/internal_link.dart';
+import '../model/store.dart';
 import 'actions.dart';
 import 'content.dart';
 import 'dialog.dart';
@@ -369,10 +370,14 @@ class VideoDurationLabel extends StatelessWidget {
   const VideoDurationLabel(this.duration, {
     super.key,
     this.semanticsLabel,
+    this.style,
   });
 
   final Duration duration;
   final String? semanticsLabel;
+
+  /// The text style, defaulting to white text for the lightbox.
+  final TextStyle? style;
 
   @visibleForTesting
   static String formatDuration(Duration value) {
@@ -386,7 +391,7 @@ class VideoDurationLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(formatDuration(duration),
       semanticsLabel: semanticsLabel,
-      style: const TextStyle(color: Colors.white));
+      style: style ?? const TextStyle(color: Colors.white));
   }
 }
 
@@ -466,6 +471,36 @@ class _VideoPositionSliderControlState extends State<_VideoPositionSliderControl
   }
 }
 
+/// The HTTP headers to use when a media player fetches [src].
+///
+/// This includes the user's credentials if [src] is on the account's realm.
+Map<String, String> mediaPlayerHttpHeaders(PerAccountStore store, Uri src) {
+  return {
+    if (src.origin == store.account.realmUrl.origin) ...authHeader(
+      email: store.account.email,
+      apiKey: store.account.apiKey,
+    ),
+    ...userAgentHeader(),
+  };
+}
+
+/// Opens [src] in the browser, for when playing it in the app has failed.
+///
+/// For authenticated on-realm uploads, this fetches a temporary URL
+/// that the browser can open without the user's credentials.
+Future<void> openMediaInBrowser(BuildContext context, Uri src) async {
+  final store = PerAccountStoreWidget.of(context);
+  Uri urlToLaunch = src;
+  final internalLink = parseInternalLink(src, store);
+  if (internalLink is UserUploadLink) {
+    final tempUrl = await ZulipAction.getFileTemporaryUrl(context, internalLink);
+    if (!context.mounted) return;
+    if (tempUrl == null) return;
+    urlToLaunch = tempUrl;
+  }
+  await PlatformActions.launchUrl(context, urlToLaunch);
+}
+
 class VideoLightboxPage extends StatefulWidget {
   const VideoLightboxPage({
     super.key,
@@ -502,13 +537,8 @@ class _VideoLightboxPageState extends State<VideoLightboxPage> with PerAccountSt
     final store = PerAccountStoreWidget.of(context);
 
     assert(debugLog('VideoPlayerController.networkUrl(${widget.src})'));
-    _controller = VideoPlayerController.networkUrl(widget.src, httpHeaders: {
-      if (widget.src.origin == store.account.realmUrl.origin) ...authHeader(
-        email: store.account.email,
-        apiKey: store.account.apiKey,
-      ),
-      ...userAgentHeader()
-    });
+    _controller = VideoPlayerController.networkUrl(widget.src,
+      httpHeaders: mediaPlayerHttpHeaders(store, widget.src));
     _controller!.addListener(_handleVideoControllerUpdate);
 
     try {
@@ -537,18 +567,7 @@ class _VideoLightboxPageState extends State<VideoLightboxPage> with PerAccountSt
     if (!mounted) return;
     if (shouldOpen != true) return;
 
-    final store = PerAccountStoreWidget.of(context);
-    Uri urlToLaunch = widget.src;
-    // For authenticated on-realm uploads, fetch a temp URL the browser
-    // can open without the user's auth credentials.
-    final internalLink = parseInternalLink(widget.src, store);
-    if (internalLink is UserUploadLink) {
-      final tempUrl = await ZulipAction.getFileTemporaryUrl(context, internalLink);
-      if (!mounted) return;
-      if (tempUrl == null) return;
-      urlToLaunch = tempUrl;
-    }
-    await PlatformActions.launchUrl(context, urlToLaunch);
+    await openMediaInBrowser(context, widget.src);
   }
 
   @override

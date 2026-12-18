@@ -934,6 +934,26 @@
   "@lightboxCopyLinkTooltip": {
     "description": "Tooltip in lightbox for the copy link action."
   },
+  "audioPlayerPlayTooltip": "Play",
+  "@audioPlayerPlayTooltip": {
+    "description": "Tooltip for the play button of an audio player in a message."
+  },
+  "audioPlayerPauseTooltip": "Pause",
+  "@audioPlayerPauseTooltip": {
+    "description": "Tooltip for the pause button of an audio player in a message."
+  },
+  "audioPlayerOpenInBrowserTooltip": "Open in browser",
+  "@audioPlayerOpenInBrowserTooltip": {
+    "description": "Tooltip for the button, shown in place of the play button of an audio player in a message, that opens the audio file in the browser after it failed to play."
+  },
+  "audioPlayerCurrentPosition": "Current position",
+  "@audioPlayerCurrentPosition": {
+    "description": "The current playback position of an audio player in a message."
+  },
+  "audioPlayerDuration": "Audio duration",
+  "@audioPlayerDuration": {
+    "description": "The total duration of the audio in an audio player in a message."
+  },
   "lightboxVideoCurrentPosition": "Current position",
   "@lightboxVideoCurrentPosition": {
     "description": "The current playback position of the video playing in the lightbox."
@@ -1108,6 +1128,14 @@
   "errorVideoPlayerFailedTryBrowser": "Try opening it in your browser instead.",
   "@errorVideoPlayerFailedTryBrowser": {
     "description": "Body of a dialog suggesting the user open a video in the browser, after the app's video player failed to play it."
+  },
+  "errorAudioPlayerFailed": "Unable to play the audio.",
+  "@errorAudioPlayerFailed": {
+    "description": "Error message when an audio file fails to play."
+  },
+  "errorAudioPlayerFailedTryBrowser": "Try opening it in your browser instead.",
+  "@errorAudioPlayerFailedTryBrowser": {
+    "description": "Body of a dialog suggesting the user open an audio file in the browser, after the app's audio player failed to play it."
   },
   "dialogOpenInBrowser": "Open in browser",
   "@dialogOpenInBrowser": {
