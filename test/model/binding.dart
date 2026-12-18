@@ -88,6 +88,7 @@ class TestZulipBinding extends ZulipBinding {
     _resetPickImage();
     _resetPickMultipleMedia();
     _resetWakelock();
+    _resetAudioRecorders();
   }
 
   /// The current global store offered to a [GlobalStoreWidget].
@@ -579,9 +580,100 @@ class TestZulipBinding extends ZulipBinding {
     _wakelockEnabled = enable;
   }
 
+  /// The recorders created by `ZulipBinding.instance.createAudioRecorder()`
+  /// since the last call to [reset], in order.
+  final List<FakeAudioRecorder> audioRecorders = [];
+
+  /// The value that `hasPermission` on each recorder should return.
+  ///
+  ///
+  /// Ignored if [audioRecordingPermissionFuture] is non-null.
+  bool audioRecordingPermissionGranted = true;
+
+  /// A future for `hasPermission` on each recorder to return,
+  /// for tests that need to control when the answer arrives.
+  Future<bool>? audioRecordingPermissionFuture;
+
+  /// The exception that `start` on each recorder should throw.
+  Object? audioRecordingStartException;
+
+  /// The exception that `stop` and `cancel` on each recorder should throw.
+  Object? audioRecordingStopException;
+
+  void _resetAudioRecorders() {
+    audioRecorders.clear();
+    audioRecordingPermissionGranted = true;
+    audioRecordingPermissionFuture = null;
+    audioRecordingStartException = null;
+    audioRecordingStopException = null;
+  }
+
+  @override
+  AudioRecorder createAudioRecorder() {
+    final recorder = FakeAudioRecorder(this);
+    audioRecorders.add(recorder);
+    return recorder;
+  }
+
   @override
   // TODO(#1787) implement androidIntentEvents and write related tests
   Stream<AndroidIntentEvent> get androidIntentEvents => throw UnimplementedError();
+}
+
+class FakeAudioRecorder implements AudioRecorder {
+  FakeAudioRecorder(this._binding);
+
+  final TestZulipBinding _binding;
+
+  /// The file to return from [stop].
+  XFile recording = XFile.fromData(Uint8List.fromList(List.filled(1000, 1)),
+    name: 'recording.m4a', mimeType: 'audio/mp4');
+
+  bool isRecording = false;
+  bool wasStopped = false;
+  bool wasCanceled = false;
+  bool isDisposed = false;
+
+  @override
+  Future<bool> hasPermission() async {
+    return _binding.audioRecordingPermissionFuture
+      ?? _binding.audioRecordingPermissionGranted;
+  }
+
+  @override
+  Future<void> start() async {
+    assert(!isRecording && !isDisposed);
+    if (_binding.audioRecordingStartException != null) {
+      throw _binding.audioRecordingStartException!;
+    }
+    isRecording = true;
+  }
+
+  @override
+  Future<XFile?> stop() async {
+    assert(isRecording);
+    if (_binding.audioRecordingStopException != null) {
+      throw _binding.audioRecordingStopException!;
+    }
+    isRecording = false;
+    wasStopped = true;
+    return recording;
+  }
+
+  @override
+  Future<void> cancel() async {
+    if (_binding.audioRecordingStopException != null) {
+      throw _binding.audioRecordingStopException!;
+    }
+    isRecording = false;
+    wasCanceled = true;
+  }
+
+  @override
+  Future<void> dispose() async {
+    isRecording = false;
+    isDisposed = true;
+  }
 }
 
 class FakeSodium extends Fake implements sodium.Sodium {

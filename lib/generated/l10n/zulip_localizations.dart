@@ -291,6 +291,12 @@ abstract class ZulipLocalizations {
   /// **'Open settings'**
   String get permissionsNeededOpenSettings;
 
+  /// Message for dialog asking the user to grant permissions for microphone access.
+  ///
+  /// In en, this message translates to:
+  /// **'To record a voice message, please grant Zulip additional permissions in Settings.'**
+  String get permissionsDeniedMicrophoneAccess;
+
   /// Message for dialog asking the user to grant permissions for camera access.
   ///
   /// In en, this message translates to:
@@ -1193,6 +1199,36 @@ abstract class ZulipLocalizations {
   /// **'Preparing…'**
   String get preparingEditMessageContentInput;
 
+  /// Tooltip for the compose-box button that records a voice message, shown in place of the send button when there is no message to send.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to record a voice message'**
+  String get composeBoxVoiceMessageTooltip;
+
+  /// Message shown briefly when the user taps the voice-message button without holding it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the button to record a voice message. Release to send it.'**
+  String get composeBoxVoiceMessageHoldHint;
+
+  /// Hint shown while recording a voice message, saying how to discard the recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get composeBoxVoiceMessageSlideToCancel;
+
+  /// Hint shown while recording a voice message, when releasing the button would discard the recording.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to cancel'**
+  String get composeBoxVoiceMessageReleaseToCancel;
+
+  /// Message shown in the compose box while a recorded voice message is being uploaded and sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending voice message…'**
+  String get composeBoxVoiceMessageSending;
+
   /// Tooltip for send button in compose box.
   ///
   /// In en, this message translates to:
@@ -1433,6 +1469,36 @@ abstract class ZulipLocalizations {
   /// **'Copy link'**
   String get lightboxCopyLinkTooltip;
 
+  /// Tooltip for the play button of an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get audioPlayerPlayTooltip;
+
+  /// Tooltip for the pause button of an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get audioPlayerPauseTooltip;
+
+  /// Tooltip for the button, shown in place of the play button of an audio player in a message, that opens the audio file in the browser after it failed to play.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get audioPlayerOpenInBrowserTooltip;
+
+  /// The current playback position of an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Current position'**
+  String get audioPlayerCurrentPosition;
+
+  /// The total duration of the audio in an audio player in a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio duration'**
+  String get audioPlayerDuration;
+
   /// The current playback position of the video playing in the lightbox.
   ///
   /// In en, this message translates to:
@@ -1646,6 +1712,18 @@ abstract class ZulipLocalizations {
   /// In en, this message translates to:
   /// **'Try opening it in your browser instead.'**
   String get errorVideoPlayerFailedTryBrowser;
+
+  /// Error message when an audio file fails to play.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to play the audio.'**
+  String get errorAudioPlayerFailed;
+
+  /// Body of a dialog suggesting the user open an audio file in the browser, after the app's audio player failed to play it.
+  ///
+  /// In en, this message translates to:
+  /// **'Try opening it in your browser instead.'**
+  String get errorAudioPlayerFailedTryBrowser;
 
   /// Button label to confirm opening a link in the browser.
   ///

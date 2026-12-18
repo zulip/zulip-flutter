@@ -21,6 +21,7 @@ import '../model/localizations.dart';
 import '../model/message.dart';
 import '../model/narrow.dart';
 import '../model/store.dart';
+import '../model/voice_message.dart';
 import 'actions.dart';
 import 'autocomplete.dart';
 import 'button.dart';
@@ -1294,11 +1295,22 @@ class _SendButton extends StatefulWidget {
   State<_SendButton> createState() => _SendButtonState();
 }
 
-class _SendButtonState extends State<_SendButton> {
+class _SendButtonState extends State<_SendButton> with WidgetsBindingObserver {
   void _hasErrorsChanged() {
     setState(() {
       // Update disabled/non-disabled state
     });
+  }
+
+  /// Whether we showed the voice-message button, the last time we built.
+  bool _showedVoiceButton = true;
+
+  void _contentChanged() {
+    if (_showsVoiceButton != _showedVoiceButton) {
+      setState(() {
+        // Switch between the voice-message button and the send button.
+      });
+    }
   }
 
   @override
@@ -1309,6 +1321,9 @@ class _SendButtonState extends State<_SendButton> {
       controller.topic.hasValidationErrors.addListener(_hasErrorsChanged);
     }
     controller.content.hasValidationErrors.addListener(_hasErrorsChanged);
+    controller.content.addListener(_contentChanged);
+    controller.voiceRecorder.onMaxDuration = _handleMaxVoiceMessageDuration;
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
@@ -1327,16 +1342,39 @@ class _SendButtonState extends State<_SendButton> {
     }
     oldController.content.hasValidationErrors.removeListener(_hasErrorsChanged);
     controller.content.hasValidationErrors.addListener(_hasErrorsChanged);
+    oldController.content.removeListener(_contentChanged);
+    controller.content.addListener(_contentChanged);
+    oldController.voiceRecorder.onMaxDuration = null;
+    controller.voiceRecorder.onMaxDuration = _handleMaxVoiceMessageDuration;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final controller = widget.controller;
     if (controller is StreamComposeBoxController) {
       controller.topic.hasValidationErrors.removeListener(_hasErrorsChanged);
     }
     controller.content.hasValidationErrors.removeListener(_hasErrorsChanged);
+    controller.content.removeListener(_contentChanged);
+    controller.voiceRecorder.onMaxDuration = null;
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        // The user can't be holding the button any more,
+        // and we shouldn't keep recording in the background.
+        _pointerDownPosition = null;
+        unawaited(widget.controller.voiceRecorder.cancel());
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.resumed:
+        break;
+    }
   }
 
   bool get _hasValidationErrors {
@@ -1349,24 +1387,33 @@ class _SendButtonState extends State<_SendButton> {
     return result;
   }
 
+  /// Tells the user what's wrong with the input, in an error dialog.
+  ///
+  /// If [includeContentErrors] is false, only the topic's problems are listed.
+  void _showValidationErrors({bool includeContentErrors = true}) {
+    final controller = widget.controller;
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    final store = PerAccountStoreWidget.of(context);
+    List<String> validationErrorMessages = [
+      for (final error in (controller is StreamComposeBoxController
+                            ? controller.topic.validationErrors
+                            : const <TopicValidationError>[]))
+        error.message(zulipLocalizations, maxLength: store.maxTopicLength),
+      if (includeContentErrors)
+        for (final error in controller.content.validationErrors)
+          error.message(zulipLocalizations),
+    ];
+    showErrorDialog(
+      context: context,
+      title: zulipLocalizations.errorMessageNotSent,
+      message: validationErrorMessages.join('\n\n'));
+  }
+
   void _send() async {
     final controller = widget.controller;
 
     if (_hasValidationErrors) {
-      final zulipLocalizations = ZulipLocalizations.of(context);
-      final store = PerAccountStoreWidget.of(context);
-      List<String> validationErrorMessages = [
-        for (final error in (controller is StreamComposeBoxController
-                              ? controller.topic.validationErrors
-                              : const <TopicValidationError>[]))
-          error.message(zulipLocalizations, maxLength: store.maxTopicLength),
-        for (final error in controller.content.validationErrors)
-          error.message(zulipLocalizations),
-      ];
-      showErrorDialog(
-        context: context,
-        title: zulipLocalizations.errorMessageNotSent,
-        message: validationErrorMessages.join('\n\n'));
+      _showValidationErrors();
       return;
     }
 
@@ -1375,6 +1422,14 @@ class _SendButtonState extends State<_SendButton> {
 
     controller.content.clear();
 
+    await _sendMessage(destination: destination, content: content);
+  }
+
+  /// Sends a message, reporting any error to the user.
+  Future<void> _sendMessage({
+    required MessageDestination destination,
+    required String content,
+  }) async {
     try {
       final store = PerAccountStoreWidget.of(context);
       await store.sendMessage(destination: destination, content: content);
@@ -1407,8 +1462,229 @@ class _SendButtonState extends State<_SendButton> {
     }
   }
 
+  /// Whether to offer recording a voice message, in place of sending.
+  ///
+  /// That's when there's no message to send.
+  bool get _showsVoiceButton {
+    final controller = widget.controller;
+    return controller.content.textNormalized.isEmpty
+      || controller.voiceRecorder.status == VoiceMessageStatus.recording
+      || controller.voiceRecorder.status == VoiceMessageStatus.starting;
+  }
+
+  /// How far the user must slide from where they pressed the voice-message
+  /// button, toward the start of the compose box, to cancel the recording.
+  static const _slideToCancelDistance = 80.0;
+
+  /// Where the user's pointer went down on the voice-message button,
+  /// while they're holding it.
+  Offset? _pointerDownPosition;
+
+  void _handleVoicePointerDown(PointerDownEvent event) async {
+    final controller = widget.controller;
+    final recorder = controller.voiceRecorder;
+    if (recorder.status != VoiceMessageStatus.idle) return;
+
+    if (controller is StreamComposeBoxController
+        && controller.topic.hasValidationErrors.value) {
+      _showValidationErrors(includeContentErrors: false);
+      return;
+    }
+
+    _pointerDownPosition = event.position;
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    final VoiceMessageStart outcome;
+    try {
+      outcome = await recorder.start();
+    } catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context: context,
+        title: zulipLocalizations.errorDialogTitle,
+        message: e.toString());
+      return;
+    }
+    if (!mounted) return;
+
+    switch (outcome) {
+      case VoiceMessageStart.started:
+      case VoiceMessageStart.abandoned:
+        break;
+      case VoiceMessageStart.permissionDenied:
+        // iOS has a quirk where it will only request the native
+        // permission-request alert once, the first time the app wants to
+        // use a protected resource. After that, the only way the user can
+        // grant it is in Settings.  (Android has a similar limit.)
+        final dialog = showSuggestedActionDialog(context: context,
+          title: zulipLocalizations.permissionsNeededTitle,
+          message: zulipLocalizations.permissionsDeniedMicrophoneAccess,
+          actionButtonText: zulipLocalizations.permissionsNeededOpenSettings);
+        if (await dialog.result == true) {
+          unawaited(AppSettings.openAppSettings());
+        }
+    }
+  }
+
+  void _handleVoicePointerMove(PointerMoveEvent event) {
+    final downPosition = _pointerDownPosition;
+    if (downPosition == null) return;
+    final slide = event.position.dx - downPosition.dx;
+    final towardStart = Directionality.of(context) == TextDirection.rtl
+      ? slide : -slide;
+    widget.controller.voiceRecorder.willCancelOnRelease =
+      towardStart > _slideToCancelDistance;
+  }
+
+  void _handleVoicePointerUp(PointerUpEvent event) {
+    if (_pointerDownPosition == null) return;
+    _pointerDownPosition = null;
+    final recorder = widget.controller.voiceRecorder;
+    if (recorder.willCancelOnRelease) {
+      unawaited(recorder.cancel());
+    } else {
+      _finishVoiceMessage();
+    }
+  }
+
+  void _handleVoicePointerCancel(PointerCancelEvent event) {
+    if (_pointerDownPosition == null) return;
+    _pointerDownPosition = null;
+    unawaited(widget.controller.voiceRecorder.cancel());
+  }
+
+  void _handleMaxVoiceMessageDuration() {
+    _pointerDownPosition = null;
+    _finishVoiceMessage();
+  }
+
+  /// Ends the recording, and sends the result as a message.
+  void _finishVoiceMessage() async {
+    final recorder = widget.controller.voiceRecorder;
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    final VoiceMessageResult result;
+    try {
+      result = await recorder.finish();
+    } catch (e) {
+      if (!mounted) return;
+      showErrorDialog(context: context,
+        title: zulipLocalizations.errorDialogTitle,
+        message: e.toString());
+      return;
+    }
+    switch (result) {
+      case VoiceMessageNothingRecorded():
+        return;
+      case VoiceMessageTooShort():
+        reportErrorToUserBriefly(
+          zulipLocalizations.composeBoxVoiceMessageHoldHint);
+        return;
+      case VoiceMessageRecorded(:final file):
+        try {
+          if (!mounted) return;
+          await _sendVoiceMessage(file);
+        } finally {
+          await recorder.release();
+        }
+    }
+  }
+
+  Future<void> _sendVoiceMessage(XFile file) async {
+    final store = PerAccountStoreWidget.of(context);
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    final destination = widget.getDestination();
+    final filename = voiceMessageFilename(DateTime.now());
+
+    final int length;
+    try {
+      length = await file.length();
+    } catch (e) {
+      // TODO(log)
+      reportErrorToUserBriefly(
+        zulipLocalizations.errorCouldNotReadFile(filename));
+      return;
+    }
+    if (length / (1 << 20) > store.maxFileUploadSizeMib) {
+      if (!mounted) return;
+      showErrorDialog(
+        context: context,
+        title: zulipLocalizations.errorFilesTooLargeTitle(1),
+        message: zulipLocalizations.errorFilesTooLarge(
+          1,
+          store.maxFileUploadSizeMib,
+          zulipLocalizations.filenameAndSizeInMiB(
+            filename, (length / (1 << 20)).toStringAsFixed(1))));
+      return;
+    }
+
+    final String url;
+    try {
+      final result = await uploadFile(store.connection,
+        content: file.openRead(),
+        length: length,
+        filename: filename,
+        contentType: 'audio/mp4');
+      url = result.url;
+    } catch (e) {
+      if (!mounted) return;
+      // TODO(#741): Specifically handle `413 Payload Too Large`
+      // TODO(#741): On API errors, quote `msg` from server, with "The server said:"
+      showErrorDialog(context: context,
+        title: zulipLocalizations.errorFailedToUploadFileTitle(filename),
+        message: e.toString());
+      return;
+    }
+    if (!mounted) return;
+
+    // Before this, servers don't make an audio player from this syntax.
+    final content = store.zulipFeatureLevel >= 405 // TODO(server-11)
+      ? inlineMedia(filename, url)
+      : inlineLink(filename, url);
+    await _sendMessage(destination: destination, content: content);
+  }
+
+  Widget _buildVoiceButton(BuildContext context) {
+    final designVariables = DesignVariables.of(context);
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    final recorder = widget.controller.voiceRecorder;
+
+    return ListenableBuilder(
+      listenable: recorder,
+      builder: (context, _) {
+        final status = recorder.status;
+        final isHeld = status == VoiceMessageStatus.starting
+          || status == VoiceMessageStatus.recording;
+        final isBusy = status == VoiceMessageStatus.processing;
+        return SizedBox(
+          width: _composeButtonSize,
+          child: Semantics(
+            button: true,
+            enabled: !isBusy,
+            label: zulipLocalizations.composeBoxVoiceMessageTooltip,
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _handleVoicePointerDown,
+              onPointerMove: _handleVoicePointerMove,
+              onPointerUp: _handleVoicePointerUp,
+              onPointerCancel: _handleVoicePointerCancel,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isHeld
+                    ? designVariables.btnBgAttMediumIntDangerNormal
+                    : null),
+                child: Center(child: Icon(Icons.mic,
+                  color: isHeld
+                    ? designVariables.btnLabelAttLowIntDanger
+                    : isBusy
+                      ? designVariables.icon.withFadedAlpha(0.5)
+                      : designVariables.icon))))));
+      });
+  }
+
   @override
   Widget build(BuildContext context) {
+    _showedVoiceButton = _showsVoiceButton;
+    if (_showedVoiceButton) return _buildVoiceButton(context);
+
     final designVariables = DesignVariables.of(context);
     final zulipLocalizations = ZulipLocalizations.of(context);
 
@@ -1427,6 +1703,83 @@ class _SendButtonState extends State<_SendButton> {
           // the highlight state to match the Figma design.
           color: iconColor),
         onPressed: _send));
+  }
+}
+
+/// The compose-button row, or while a voice message is being made,
+/// its status in place of the buttons.
+class _ComposeButtonsOrVoiceStatus extends StatelessWidget {
+  const _ComposeButtonsOrVoiceStatus({
+    required this.controller,
+    required this.composeButtons,
+  });
+
+  final ComposeBoxController controller;
+  final List<Widget> composeButtons;
+
+  static String _formatElapsed(Duration elapsed) {
+    final minutes = elapsed.inMinutes;
+    final seconds = elapsed.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds'; // TODO(i18n)
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recorder = controller.voiceRecorder;
+    return ListenableBuilder(
+      listenable: recorder,
+      builder: (context, _) {
+        final designVariables = DesignVariables.of(context);
+        final zulipLocalizations = ZulipLocalizations.of(context);
+        final textStyle = TextStyle(
+          fontSize: 16,
+          color: designVariables.textMessage,
+          fontFeatures: const [FontFeature.tabularFigures()]);
+
+        switch (recorder.status) {
+          case VoiceMessageStatus.idle:
+          case VoiceMessageStatus.starting:
+            return Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(mainAxisSize: MainAxisSize.min,
+                children: composeButtons));
+
+          case VoiceMessageStatus.recording:
+            return Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+              child: Row(children: [
+                Icon(Icons.circle, size: 12,
+                  color: designVariables.btnLabelAttLowIntDanger),
+                const SizedBox(width: 8),
+                Text(_formatElapsed(recorder.elapsed), style: textStyle),
+                Expanded(child: Text(
+                  recorder.willCancelOnRelease
+                    ? zulipLocalizations.composeBoxVoiceMessageReleaseToCancel
+                    : zulipLocalizations.composeBoxVoiceMessageSlideToCancel,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle.copyWith(
+                    color: recorder.willCancelOnRelease
+                      ? designVariables.btnLabelAttLowIntDanger
+                      : designVariables.textMessage.withFadedAlpha(0.6)))),
+              ]));
+
+          case VoiceMessageStatus.processing:
+            return Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+              child: Row(children: [
+                const SizedBox(width: 16, height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(
+                  zulipLocalizations.composeBoxVoiceMessageSending,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle)),
+              ]));
+        }
+      });
   }
 }
 
@@ -1548,12 +1901,12 @@ abstract class _ComposeBoxBody extends StatelessWidget {
           height: _composeButtonSize,
           child: IconButtonTheme(
             data: iconButtonThemeData,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(children: composeButtons),
-                ?sendButton,
-              ]))),
+            child: Row(children: [
+              Expanded(child: _ComposeButtonsOrVoiceStatus(
+                controller: controller,
+                composeButtons: composeButtons)),
+              ?sendButton,
+            ]))),
       ]));
   }
 }
@@ -1643,6 +1996,9 @@ sealed class ComposeBoxController {
   final ComposeContentController content;
   final contentFocusNode = FocusNode();
 
+  /// The recording of a voice message, if the user is making one.
+  final voiceRecorder = VoiceMessageRecorder();
+
   /// If no input is focused, requests focus on the appropriate input.
   ///
   /// This encapsulates choosing the topic or content input
@@ -1682,6 +2038,7 @@ sealed class ComposeBoxController {
   void dispose() {
     content.dispose();
     contentFocusNode.dispose();
+    voiceRecorder.dispose();
   }
 }
 

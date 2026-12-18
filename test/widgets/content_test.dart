@@ -14,6 +14,7 @@ import 'package:zulip/model/content.dart';
 import 'package:zulip/model/narrow.dart';
 import 'package:zulip/model/settings.dart';
 import 'package:zulip/model/store.dart';
+import 'package:zulip/widgets/audio.dart';
 import 'package:zulip/widgets/content.dart';
 import 'package:zulip/widgets/icons.dart';
 import 'package:zulip/widgets/image.dart';
@@ -1713,28 +1714,30 @@ void main() {
     });
   });
 
-  group('InlineAudio', () {
-    Future<void> prepare(WidgetTester tester, String html) async {
-      await prepareContent(tester, plainContent(html),
-        // We try to resolve relative links on the self-account's realm.
+  group('AudioNode', () {
+    Future<void> prepare(WidgetTester tester, ContentExample example) async {
+      await prepareContent(tester, plainContent(example.html),
+        // We try to resolve the audio URL on the self-account's realm.
         wrapWithPerAccountStoreWidget: true);
     }
 
-    testWidgets('tapping on audio link opens it in browser', (tester) async {
-      await prepare(tester, ContentExample.audioInline.html);
-      final store = await testBinding.globalStore.perAccount(eg.selfAccount.id);
-      final connection = store.connection as FakeApiConnection;
+    testWidgets('smoke: title from the audio file name', (tester) async {
+      await prepare(tester, ContentExample.audioInlineNoTitle);
+      tester.widget(find.byType(MessageAudioPlayer));
+      tester.widget(find.text('crab-rave.mp3'));
+    });
 
-      final url = eg.realmUrl.resolve('/temp/token/crab-rave.mp3');
-      connection.prepare(json: GetFileTemporaryUrlResult(url: url.path).toJson());
-      await tapText(tester, find.text('crab-rave.mp3'));
-      await tester.pump(Duration.zero);
+    testWidgets('smoke: custom title', (tester) async {
+      await prepare(tester, ContentExample.audioInlineCustomTitle);
+      tester.widget(find.byType(MessageAudioPlayer));
+      tester.widget(find.text('Voice note'));
+    });
 
-      final expectedLaunchMode = defaultTargetPlatform == TargetPlatform.iOS ?
-        LaunchMode.externalApplication : LaunchMode.inAppBrowserView;
-      check(testBinding.takeLaunchUrlCalls())
-        .single.equals((url: url, mode: expectedLaunchMode));
-    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+    testWidgets('smoke: among text', (tester) async {
+      await prepare(tester, ContentExample.audioInlineWithText);
+      tester.widget(find.byType(MessageAudioPlayer));
+      tester.widget(find.textContaining('Listen: ', findRichText: true));
+    });
   });
 
   group('MessageImageEmoji', () {

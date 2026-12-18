@@ -472,8 +472,10 @@ void main() {
           await store.addSubscription(eg.subscription(stream));
           await tester.pump();
 
-          // Produce an error dialog by attempting to send (with an empty compose box).
-          await tester.tap(find.byIcon(ZulipIcons.send));
+          // Produce a dialog by attempting to record a voice message,
+          // without permission to use the microphone.
+          testBinding.audioRecordingPermissionGranted = false;
+          await tester.tap(find.byIcon(Icons.mic));
           await tester.pump();
           final pushed = pushedRoutes.single;
           check(pushed).isA<DialogRoute<Object?>>();

@@ -88,6 +88,10 @@
   "@permissionsNeededOpenSettings": {
     "description": "Button label for permissions dialog button that opens the system settings screen."
   },
+  "permissionsDeniedMicrophoneAccess": "To record a voice message, please grant Zulip additional permissions in Settings.",
+  "@permissionsDeniedMicrophoneAccess": {
+    "description": "Message for dialog asking the user to grant permissions for microphone access."
+  },
   "permissionsDeniedCameraAccess": "To upload an image, please grant Zulip additional permissions in Settings.",
   "@permissionsDeniedCameraAccess": {
     "description": "Message for dialog asking the user to grant permissions for camera access."
@@ -750,6 +754,26 @@
   "@preparingEditMessageContentInput": {
     "description": "Hint text for content input when the compose box is preparing to edit a message."
   },
+  "composeBoxVoiceMessageTooltip": "Hold to record a voice message",
+  "@composeBoxVoiceMessageTooltip": {
+    "description": "Tooltip for the compose-box button that records a voice message, shown in place of the send button when there is no message to send."
+  },
+  "composeBoxVoiceMessageHoldHint": "Hold the button to record a voice message. Release to send it.",
+  "@composeBoxVoiceMessageHoldHint": {
+    "description": "Message shown briefly when the user taps the voice-message button without holding it."
+  },
+  "composeBoxVoiceMessageSlideToCancel": "Slide to cancel",
+  "@composeBoxVoiceMessageSlideToCancel": {
+    "description": "Hint shown while recording a voice message, saying how to discard the recording."
+  },
+  "composeBoxVoiceMessageReleaseToCancel": "Release to cancel",
+  "@composeBoxVoiceMessageReleaseToCancel": {
+    "description": "Hint shown while recording a voice message, when releasing the button would discard the recording."
+  },
+  "composeBoxVoiceMessageSending": "Sending voice message…",
+  "@composeBoxVoiceMessageSending": {
+    "description": "Message shown in the compose box while a recorded voice message is being uploaded and sent."
+  },
   "composeBoxSendTooltip": "Send",
   "@composeBoxSendTooltip":  {
     "description": "Tooltip for send button in compose box."
@@ -934,6 +958,26 @@
   "@lightboxCopyLinkTooltip": {
     "description": "Tooltip in lightbox for the copy link action."
   },
+  "audioPlayerPlayTooltip": "Play",
+  "@audioPlayerPlayTooltip": {
+    "description": "Tooltip for the play button of an audio player in a message."
+  },
+  "audioPlayerPauseTooltip": "Pause",
+  "@audioPlayerPauseTooltip": {
+    "description": "Tooltip for the pause button of an audio player in a message."
+  },
+  "audioPlayerOpenInBrowserTooltip": "Open in browser",
+  "@audioPlayerOpenInBrowserTooltip": {
+    "description": "Tooltip for the button, shown in place of the play button of an audio player in a message, that opens the audio file in the browser after it failed to play."
+  },
+  "audioPlayerCurrentPosition": "Current position",
+  "@audioPlayerCurrentPosition": {
+    "description": "The current playback position of an audio player in a message."
+  },
+  "audioPlayerDuration": "Audio duration",
+  "@audioPlayerDuration": {
+    "description": "The total duration of the audio in an audio player in a message."
+  },
   "lightboxVideoCurrentPosition": "Current position",
   "@lightboxVideoCurrentPosition": {
     "description": "The current playback position of the video playing in the lightbox."
@@ -1108,6 +1152,14 @@
   "errorVideoPlayerFailedTryBrowser": "Try opening it in your browser instead.",
   "@errorVideoPlayerFailedTryBrowser": {
     "description": "Body of a dialog suggesting the user open a video in the browser, after the app's video player failed to play it."
+  },
+  "errorAudioPlayerFailed": "Unable to play the audio.",
+  "@errorAudioPlayerFailed": {
+    "description": "Error message when an audio file fails to play."
+  },
+  "errorAudioPlayerFailedTryBrowser": "Try opening it in your browser instead.",
+  "@errorAudioPlayerFailedTryBrowser": {
+    "description": "Body of a dialog suggesting the user open an audio file in the browser, after the app's audio player failed to play it."
   },
   "dialogOpenInBrowser": "Open in browser",
   "@dialogOpenInBrowser": {

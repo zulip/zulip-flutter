@@ -1410,7 +1410,7 @@ class ContentExample {
     '![crab-rave.mp3](/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3)',
     '<p><audio controls preload="metadata" src="/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3" title="crab-rave.mp3"></audio></p>', [
     ParagraphNode(links: null, nodes: [
-      LinkNode(url: '/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3', nodes: [TextNode('crab-rave.mp3')]),
+      AudioNode(srcUrl: '/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3', title: 'crab-rave.mp3'),
     ]),
   ]);
 
@@ -1419,7 +1419,27 @@ class ContentExample {
     '![](/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3)',
     '<p><audio controls preload="metadata" src="/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3"></audio></p>', [
     ParagraphNode(links: null, nodes: [
-      LinkNode(url: '/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3', nodes: [TextNode('crab-rave.mp3')]),
+      AudioNode(srcUrl: '/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3', title: 'crab-rave.mp3'),
+    ]),
+  ]);
+
+  static const audioInlineCustomTitle = ContentExample(
+    'audio inline custom title',
+    '![Voice note](/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.m4a)',
+    '<p><audio controls preload="metadata" src="/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.m4a" title="Voice note"></audio></p>', [
+    ParagraphNode(links: null, nodes: [
+      AudioNode(srcUrl: '/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.m4a', title: 'Voice note'),
+    ]),
+  ]);
+
+  static const audioInlineWithText = ContentExample(
+    'audio inline with text',
+    'Listen: ![crab-rave.mp3](/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3) enjoy',
+    '<p>Listen: <audio controls preload="metadata" src="/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3" title="crab-rave.mp3"></audio> enjoy</p>', [
+    ParagraphNode(links: null, nodes: [
+      TextNode('Listen: '),
+      AudioNode(srcUrl: '/user_uploads/2/f2/a_WnijOXIeRnI6OSxo9F6gZM/crab-rave.mp3', title: 'crab-rave.mp3'),
+      TextNode(' enjoy'),
     ]),
   ]);
 
@@ -2147,6 +2167,8 @@ void main() async {
 
   testParseExample(ContentExample.audioInline);
   testParseExample(ContentExample.audioInlineNoTitle);
+  testParseExample(ContentExample.audioInlineCustomTitle);
+  testParseExample(ContentExample.audioInlineWithText);
 
   testParseExample(ContentExample.websitePreviewSmoke);
   testParseExample(ContentExample.websitePreviewWithoutTitle);

@@ -82,6 +82,10 @@ class ZulipLocalizationsDe extends ZulipLocalizations {
   String get permissionsNeededOpenSettings => 'Einstellungen öffnen';
 
   @override
+  String get permissionsDeniedMicrophoneAccess =>
+      'To record a voice message, please grant Zulip additional permissions in Settings.';
+
+  @override
   String get permissionsDeniedCameraAccess =>
       'Bitte gewähre Zulip zusätzliche Berechtigungen in den Einstellungen, um ein Bild hochzuladen.';
 
@@ -646,6 +650,22 @@ class ZulipLocalizationsDe extends ZulipLocalizations {
   String get preparingEditMessageContentInput => 'Bereite vor…';
 
   @override
+  String get composeBoxVoiceMessageTooltip => 'Hold to record a voice message';
+
+  @override
+  String get composeBoxVoiceMessageHoldHint =>
+      'Hold the button to record a voice message. Release to send it.';
+
+  @override
+  String get composeBoxVoiceMessageSlideToCancel => 'Slide to cancel';
+
+  @override
+  String get composeBoxVoiceMessageReleaseToCancel => 'Release to cancel';
+
+  @override
+  String get composeBoxVoiceMessageSending => 'Sending voice message…';
+
+  @override
   String get composeBoxSendTooltip => 'Senden';
 
   @override
@@ -797,6 +817,21 @@ class ZulipLocalizationsDe extends ZulipLocalizations {
   String get lightboxCopyLinkTooltip => 'Link kopieren';
 
   @override
+  String get audioPlayerPlayTooltip => 'Play';
+
+  @override
+  String get audioPlayerPauseTooltip => 'Pause';
+
+  @override
+  String get audioPlayerOpenInBrowserTooltip => 'Open in browser';
+
+  @override
+  String get audioPlayerCurrentPosition => 'Current position';
+
+  @override
+  String get audioPlayerDuration => 'Audio duration';
+
+  @override
   String get lightboxVideoCurrentPosition => 'Aktuelle Position';
 
   @override
@@ -935,6 +970,13 @@ class ZulipLocalizationsDe extends ZulipLocalizations {
   @override
   String get errorVideoPlayerFailedTryBrowser =>
       'Versuche stattdessen, es in deinem Browser zu öffnen.';
+
+  @override
+  String get errorAudioPlayerFailed => 'Unable to play the audio.';
+
+  @override
+  String get errorAudioPlayerFailedTryBrowser =>
+      'Try opening it in your browser instead.';
 
   @override
   String get dialogOpenInBrowser => 'Im Browser öffnen';

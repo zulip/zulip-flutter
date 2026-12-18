@@ -667,6 +667,7 @@ void main() {
 
       connection.prepare(json: SendMessageResult(id: 1).toJson());
       await tester.enterText(contentInputFinder, 'asdfjkl;');
+      await tester.pump(); // the send button replaces the voice-message button
       await tester.tap(find.byIcon(ZulipIcons.send));
       await tester.pump(kLocalEchoDebounceDuration);
 
@@ -2686,6 +2687,7 @@ void main() {
     }) async {
       connection.prepare(json: SendMessageResult(id: 1).toJson(), delay: delay);
       await tester.enterText(contentInputFinder, content);
+      await tester.pump(); // the send button replaces the voice-message button
       await tester.tap(find.byIcon(ZulipIcons.send));
       await tester.pump(Duration.zero);
     }
@@ -2695,6 +2697,7 @@ void main() {
     }) async {
       connection.prepare(httpException: SocketException('error'), delay: delay);
       await tester.enterText(contentInputFinder, content);
+      await tester.pump(); // the send button replaces the voice-message button
       await tester.tap(find.byIcon(ZulipIcons.send));
       await tester.pump(Duration.zero);
     }

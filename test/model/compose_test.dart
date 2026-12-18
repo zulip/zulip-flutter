@@ -386,6 +386,11 @@ hello
       .equals('[IMG_2488.png](/user_uploads/2/a3/ucEMyjxk90mcNF0y9rmW5XKO/IMG_2488.png)');
   });
 
+  test('inlineMedia', () {
+    check(inlineMedia('voice-message.m4a', '/user_uploads/2/a3/ucEMyjxk90mcNF0y9rmW5XKO/voice-message.m4a'))
+      .equals('![voice-message.m4a](/user_uploads/2/a3/ucEMyjxk90mcNF0y9rmW5XKO/voice-message.m4a)');
+  });
+
   test('quoteAndReply / quoteAndReplyPlaceholder', () async {
     final sender = eg.user(userId: 123, fullName: 'Full Name');
     final stream = eg.stream(streamId: 1, name: 'test here');

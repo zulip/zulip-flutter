@@ -71,6 +71,7 @@ dependencies:
   path: ^1.8.3
   path_provider: ^2.0.13
   path_provider_foundation: ^2.6.0
+  record: ^7.2.0
   share_plus: ^13.3.1
   share_plus_platform_interface: ^7.2.0
   sodium: ^4.0.2+1
