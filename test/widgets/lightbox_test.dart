@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:checks/checks.dart';
 import 'package:clock/clock.dart';
@@ -7,9 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_checks/flutter_checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:legacy_checks/legacy_checks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:zulip/api/core.dart';
 import 'package:zulip/api/model/events.dart';
 import 'package:zulip/api/model/model.dart';
 import 'package:zulip/api/route/messages.dart';
@@ -337,6 +340,8 @@ void main() {
       Message? message,
       List<User>? users,
       required Uri? thumbnailUrl,
+      double? originalWidth,
+      double? originalHeight,
     }) async {
       addTearDown(testBinding.reset);
       await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot());
@@ -358,8 +363,8 @@ void main() {
         messageImageContext: navigator.context,
         src: src,
         thumbnailUrl: thumbnailUrl,
-        originalHeight: null,
-        originalWidth: null,
+        originalHeight: originalHeight,
+        originalWidth: originalWidth,
       )));
       await tester.pump(); // per-account store
       await tester.pump(const Duration(milliseconds: 301)); // nav transition
@@ -458,8 +463,6 @@ void main() {
     });
 
     // TODO test _CopyLinkButton
-    // TODO test thumbnail gets shown, then gets replaced when main image loads
-    // TODO test image is scaled down to fit, but not up
     // TODO test image doesn't change size when header and footer hidden/shown
     // TODO test image doesn't show in inset area by default, but does if user zooms/pans it there
     //
@@ -469,6 +472,109 @@ void main() {
     //   https://github.com/zulip/zulip-flutter/pull/833#discussion_r1688762292
     //   https://github.com/zulip/zulip-flutter/pull/833#pullrequestreview-2200433626
     //   https://github.com/zulip/zulip-flutter/pull/833#issuecomment-2251782337
+
+    group('image loading', () {
+      final thumbnailUrl = Uri.parse('https://chat.example/lightbox-image-thumbnail.png');
+      final findThumbnail = find.byWidgetPredicate((widget) =>
+        widget is RealmContentNetworkImage && widget.src == thumbnailUrl);
+
+      late ui.Image image100x100;
+      late ui.Image image1600x400;
+      setUp(() async {
+        image100x100 = await createTestImage(width: 100, height: 100);
+        image1600x400 = await createTestImage(width: 1600, height: 400);
+      });
+
+      // Decoding a downloaded image runs outside the test's fake async,
+      // so here it would never finish. See:
+      //   https://api.flutter.dev/flutter/flutter_test/precacheTestImage.html
+      // Like that function, put [src] in the image cache before the lightbox
+      // looks for it, but as a completer, to control when the image arrives.
+      // This is inspired by:
+      //   https://github.com/flutter/flutter/blob/4ba696d59/packages/flutter/test/painting/image_cache_test.dart#L326-L342
+      _TestImageStreamCompleter prepareImage() {
+        // Otherwise an earlier test's load of [src] would be reused.
+        imageCache.clear();
+        final completer = _TestImageStreamCompleter();
+        imageCache.putIfAbsent(
+          NetworkImage(src.toString(), headers: {
+            ...authHeader(email: eg.selfAccount.email, apiKey: eg.selfAccount.apiKey),
+            ...userAgentHeader(),
+          }),
+          () => completer);
+        prepareBoringImageHttpClient();
+        return completer;
+      }
+
+      testWidgets('thumbnail shown, then replaced when image loads', (tester) async {
+        final completer = prepareImage();
+        await setupPage(tester, thumbnailUrl: thumbnailUrl);
+        check(findThumbnail).findsOne();
+
+        completer.completeImage(ImageInfo(image: image100x100));
+        await tester.pump();
+        check(findThumbnail).findsNothing();
+        check(tester.renderObject(find.byType(Image))).legacyMatcher(
+          equals(paints..drawImageRect(image: image100x100)));
+
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      // The Image widget fills the 800x600 test screen,
+      // so check where within it the picture is painted.
+
+      testWidgets('small image not scaled up', (tester) async {
+        final completer = prepareImage();
+        await setupPage(tester, thumbnailUrl: null);
+        completer.completeImage(ImageInfo(image: image100x100));
+        await tester.pump();
+        check(tester.renderObject(find.byType(Image))).legacyMatcher(
+          equals(paints..drawImageRect(
+            destination: Rect.fromCenter(center: const Offset(800 / 2, 600 / 2),
+              width: 100, height: 100))));
+
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('large image scaled down to fit', (tester) async {
+        final completer = prepareImage();
+        await setupPage(tester, thumbnailUrl: null);
+        completer.completeImage(ImageInfo(image: image1600x400));
+        await tester.pump();
+        check(tester.renderObject(find.byType(Image))).legacyMatcher(
+          equals(paints..drawImageRect(
+            destination: Rect.fromCenter(center: const Offset(800 / 2, 600 / 2),
+              width: 800, height: 200))));
+
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('thumbnail of small image not scaled up', (tester) async {
+        prepareImage();
+        await setupPage(tester, thumbnailUrl: thumbnailUrl,
+          originalWidth: 100, originalHeight: 100);
+        check(tester.getRect(findThumbnail)).equals(
+          Rect.fromCenter(center: const Offset(800 / 2, 600 / 2),
+            width: 100, height: 100));
+
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('thumbnail of large image scaled down to fit inside insets', (tester) async {
+        // At the test's device pixel ratio of 3, this is 50 logical pixels.
+        tester.view.padding = const FakeViewPadding(
+          left: 150, top: 150, right: 150, bottom: 150);
+        addTearDown(tester.view.reset);
+        prepareImage();
+        await setupPage(tester, thumbnailUrl: thumbnailUrl,
+          originalWidth: 1600, originalHeight: 400);
+        check(tester.getRect(findThumbnail)).equals(
+          Rect.fromCenter(center: const Offset(800 / 2, 600 / 2),
+            width: 800 - 2 * 50, height: (800 - 2 * 50) / 4));
+
+        debugNetworkImageHttpClientProvider = null;
+      });
+    });
   });
 
   group('VideoDurationLabel', () {
@@ -836,4 +942,8 @@ void main() {
       check(platform.position).equals(position);
     });
   });
+}
+
+class _TestImageStreamCompleter extends ImageStreamCompleter {
+  void completeImage(ImageInfo imageInfo) => setImage(imageInfo);
 }
