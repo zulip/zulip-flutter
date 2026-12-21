@@ -347,6 +347,10 @@ class TestZulipBinding extends ZulipBinding {
   @override
   BaseDeviceInfo? get syncDeviceInfo => deviceInfoResult;
 
+  @override
+  UserAgentDeviceInfo? get userAgentDeviceInfo =>
+    describeDeviceInfoForUserAgent(deviceInfoResult);
+
   /// The value that `ZulipBinding.instance.packageInfo` should return.
   ///
   /// Null simulates the prefetch at startup having failed.
@@ -362,6 +366,13 @@ class TestZulipBinding extends ZulipBinding {
 
   @override
   PackageInfo? get syncPackageInfo => packageInfoResult;
+
+  @override
+  UserAgentPackageInfo? get userAgentPackageInfo {
+    final info = packageInfoResult;
+    return info == null ? null : UserAgentPackageInfo(
+      version: info.version, buildNumber: info.buildNumber);
+  }
 
   @override
   Future<sodium.Sodium> sodiumInit() async => FakeSodium();

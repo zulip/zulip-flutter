@@ -7,7 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 
 import '../log.dart';
-import '../model/binding.dart';
+import '../model/binding_base.dart';
 import 'error_messages.dart';
 import 'exception.dart';
 
@@ -107,10 +107,11 @@ class ApiConnection {
   ///  * API docs at <https://zulip.com/api/changelog>.
   int? zulipFeatureLevel;
 
-  /// Toggles the use of a user-agent generated via [ZulipBinding].
+  /// Toggles the use of a user-agent generated via the app's binding.
   ///
   /// When set to true, the user-agent will be generated using
-  /// [ZulipBinding.deviceInfo] and [ZulipBinding.packageInfo].
+  /// `ZulipBindingBase.userAgentDeviceInfo` and
+  /// `ZulipBindingBase.userAgentPackageInfo`.
   /// Otherwise, a fallback user-agent [kFallbackUserAgentHeader] will be used.
   final bool useBinding;
 
@@ -127,8 +128,9 @@ class ApiConnection {
       return;
     }
 
-    final deviceInfo = ZulipBinding.instance.syncDeviceInfo;
-    final packageInfo = ZulipBinding.instance.syncPackageInfo;
+    final binding = ZulipBindingBase.instance;
+    final deviceInfo = binding.userAgentDeviceInfo;
+    final packageInfo = binding.userAgentPackageInfo;
     if (deviceInfo == null || packageInfo == null) {
       request.headers.addAll(kFallbackUserAgentHeader);
       return;
@@ -451,31 +453,20 @@ Map<String, String> authHeader({required String email, required String apiKey}) 
 const kFallbackUserAgentHeader = {'User-Agent': 'ZulipFlutter'};
 
 Map<String, String> userAgentHeader() {
-  final deviceInfo = ZulipBinding.instance.syncDeviceInfo;
-  final packageInfo = ZulipBinding.instance.syncPackageInfo;
+  final binding = ZulipBindingBase.instance;
+  final deviceInfo = binding.userAgentDeviceInfo;
+  final packageInfo = binding.userAgentPackageInfo;
   if (deviceInfo == null || packageInfo == null) {
     return kFallbackUserAgentHeader;
   }
   return _buildUserAgentHeader(deviceInfo, packageInfo);
 }
 
-Map<String, String> _buildUserAgentHeader(BaseDeviceInfo deviceInfo, PackageInfo packageInfo) {
-  final osInfo = switch (deviceInfo) {
-    AndroidDeviceInfo(
-      :var release)       => 'Android $release', // "Android 14"
-    IosDeviceInfo(
-      :var systemVersion) => 'iOS $systemVersion', // "iOS 17.4"
-    MacOsDeviceInfo(
-      :var majorVersion,
-      :var minorVersion,
-      :var patchVersion)  => 'macOS $majorVersion.$minorVersion.$patchVersion', // "macOS 14.5.0"
-    WindowsDeviceInfo()   => 'Windows', // "Windows"
-    LinuxDeviceInfo(
-      :var name,
-      :var versionId)     => 'Linux; $name${versionId != null ? ' $versionId' : ''}', // "Linux; Fedora Linux 40" or "Linux; Fedora Linux"
-    _                     => throw UnimplementedError(),
-  };
-  final PackageInfo(:version, :buildNumber) = packageInfo;
+Map<String, String> _buildUserAgentHeader(
+  UserAgentDeviceInfo deviceInfo, UserAgentPackageInfo packageInfo) {
+  final osInfo = deviceInfo.osInfo;
+  final version = packageInfo.version;
+  final buildNumber = packageInfo.buildNumber;
 
   // Possible examples:
   //  'ZulipFlutter/0.0.15+15 (Android 14)'
