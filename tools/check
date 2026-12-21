@@ -34,7 +34,7 @@ this_dir=${BASH_SOURCE[0]%/*}
 ## CLI PARSING
 
 default_suites=(
-    analyze test
+    analyze test api_probe
     flutter_version
     build_runner l10n drift pigeon icons swift_format
     android ios  # These take multiple minutes in CI, so do them last.
@@ -319,6 +319,12 @@ run_test() {
 
     # no `flutter test --verbose` even when $opt_verbose; it's *very* verbose
     flutter test "${options[@]}"
+}
+
+run_api_probe() {
+    # This is cheap, and catches any stray `package:flutter` import in lib/api.
+    # See https://github.com/zulip/zulip-flutter/issues/2335.
+    dart tools/api_probe.dart
 }
 
 # Check the Flutter version in pubspec.yaml is commented with a commit ID,
@@ -755,6 +761,7 @@ for suite in "${opt_suites[@]}"; do
     case "$suite" in
         analyze)      maybe_time "$suite" run_analyze ;;
         test)         maybe_time "$suite" run_test ;;
+        api_probe)    maybe_time "$suite" run_api_probe ;;
         flutter_version)
                       maybe_time "$suite" run_flutter_version ;;
         authorship)   maybe_time "$suite" run_authorship ;;
