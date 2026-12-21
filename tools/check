@@ -36,7 +36,7 @@ this_dir=${BASH_SOURCE[0]%/*}
 default_suites=(
     analyze test
     flutter_version
-    build_runner l10n drift pigeon icons swift_format
+    build_runner l10n drift pigeon icons swift_format swiftpm
     android ios  # These take multiple minutes in CI, so do them last.
 )
 
@@ -606,7 +606,11 @@ run_android() {
 # in ios/ and macos/, such as migrating our Xcode projects
 # or updating the Package.resolved files.
 check_no_flutter_tooling_changes() {
-    check_no_uncommitted_or_untracked ios/ macos/ \
+    # With `--fix`, nothing gets cleaned up, so existing changes are safe.
+    # Allow them, because adding a plugin causes one in macos/,
+    # from `flutter pub get`.
+    [ -n "${opt_fix}" ] \
+    || check_no_uncommitted_or_untracked ios/ macos/ \
     || return
 
     if_verbose echo "Checking for automated changes from Flutter tooling..."
@@ -622,6 +626,21 @@ check_no_flutter_tooling_changes() {
     || return
 
     check_no_changes "changes from Flutter tooling" ios/ macos/
+}
+
+run_swiftpm() {
+    # Omitted from this check:
+    #   pubspec.yaml tools/check
+    files_check pubspec.lock ios/ macos/ \
+    || return 0
+
+    # Resolving Swift packages requires macOS and Xcode.
+    if [ "$(uname -s)" != "Darwin" ]; then
+        echo "Skipping swiftpm suite (not on macOS)."
+        return 0
+    fi
+
+    check_no_flutter_tooling_changes
 }
 
 run_ios() {
@@ -765,6 +784,7 @@ for suite in "${opt_suites[@]}"; do
         pigeon)       maybe_time "$suite" run_pigeon ;;
         icons)        maybe_time "$suite" run_icons ;;
         swift_format) maybe_time "$suite" run_swift_format ;;
+        swiftpm)      maybe_time "$suite" run_swiftpm ;;
         android)      maybe_time "$suite" run_android ;;
         ios)          maybe_time "$suite" run_ios ;;
         shellcheck)   maybe_time "$suite" run_shellcheck ;;
