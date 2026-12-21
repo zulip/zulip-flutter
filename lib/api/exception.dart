@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-
 import '../model/localizations.dart';
 
 /// Some kind of error from a Zulip API network request.
@@ -133,7 +131,7 @@ class ZulipApiException extends HttpException {
   @override
   String toString() {
     final sb = StringBuffer();
-    sb.write('${objectRuntimeType(this, 'ZulipApiException')}:');
+    sb.write('ZulipApiException:');
     if (httpStatus != 400) sb.write(" $httpStatus");
     if (code != 'BAD_REQUEST') sb.write(" $code");
     if (data.isNotEmpty) sb.write(" ${jsonEncode(data)}");
