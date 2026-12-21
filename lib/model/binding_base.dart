@@ -11,23 +11,19 @@ abstract class ZulipBindingBase {
     initInstance();
   }
 
-  /// The single binding instance, of whatever concrete type.
-  static ZulipBindingBase get instance => _checkInstance(_instance);
+  /// Used by the plain-Dart fallback, without registering an app binding.
+  ZulipBindingBase._();
+
+  /// The app's binding, or a no-op fallback when none is initialized.
+  ///
+  /// In the app and in tests, this is the `ZulipBinding` instance. Plain-Dart
+  /// tools have no app binding, and get a fallback with no device or package
+  /// data; the API user-agent then uses its fallback value.
+  static ZulipBindingBase get instance => _instance ?? _plainDartBinding;
+
+  static final ZulipBindingBase _plainDartBinding = _PlainDartZulipBinding();
 
   static ZulipBindingBase? _instance;
-
-  static T _checkInstance<T extends ZulipBindingBase>(T? instance) {
-    assert(() {
-      if (instance == null) {
-        throw StateError(
-          'Zulip binding has not yet been initialized. '
-          'In the app, call LiveZulipBinding.ensureInitialized() in main(); '
-          'in a test, call TestZulipBinding.ensureInitialized() first.');
-      }
-      return true;
-    }());
-    return instance!;
-  }
 
   @protected
   @mustCallSuper
@@ -40,6 +36,16 @@ abstract class ZulipBindingBase {
 
   /// Package information used to build the API user-agent header.
   UserAgentPackageInfo? get userAgentPackageInfo;
+}
+
+class _PlainDartZulipBinding extends ZulipBindingBase {
+  _PlainDartZulipBinding() : super._();
+
+  @override
+  UserAgentDeviceInfo? get userAgentDeviceInfo => null;
+
+  @override
+  UserAgentPackageInfo? get userAgentPackageInfo => null;
 }
 
 /// The parts of device information that go into the API user-agent header.

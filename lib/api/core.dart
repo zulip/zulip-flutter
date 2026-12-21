@@ -111,7 +111,8 @@ class ApiConnection {
   ///
   /// When set to true, the user-agent will be generated using
   /// `ZulipBindingBase.userAgentDeviceInfo` and
-  /// `ZulipBindingBase.userAgentPackageInfo`.
+  /// `ZulipBindingBase.userAgentPackageInfo`. If no app binding is initialized,
+  /// as in a plain-Dart tool, those values are absent and the fallback is used.
   /// Otherwise, a fallback user-agent [kFallbackUserAgentHeader] will be used.
   final bool useBinding;
 
