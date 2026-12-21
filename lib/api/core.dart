@@ -8,7 +8,7 @@ import 'package:meta/meta.dart';
 
 import '../log.dart';
 import '../model/binding.dart';
-import '../model/localizations.dart';
+import 'error_messages.dart';
 import 'exception.dart';
 
 /// The Zulip Server version below which we should refuse to connect.
@@ -371,19 +371,19 @@ const _erasedSocketErrorMessages = {
 /// Throw a [NetworkException] wrapping the given exception
 /// from the underlying HTTP client.
 Never _throwNetworkException(String routeName, Object cause) {
-  final zulipLocalizations = GlobalLocalizations.zulipLocalizations;
+  final messages = ApiErrorMessages.instance;
   final (NetworkExceptionKind kind, String message) = switch (cause) {
     // Our own abort: the timeout from [ApiConnection._withTimeout],
     // or a caller's abort trigger (see [ApiConnection.get]).  Skip the
     // exception's message: it names a package-internal mechanism
     // ("Request aborted by `abortTrigger`"), which wouldn't mean much to a user.
     http.RequestAbortedException() =>
-      (.connectionFailed, zulipLocalizations.errorNetworkRequestFailed),
+      (.connectionFailed, messages.networkRequestFailed),
     // A wrapped SocketException, like package:http's IOClient throws
     // for a connection failure.
     SocketException() && http.ClientException(:final message) =>
       (.connectionFailed, message),
-    SocketException() => (.connectionFailed, zulipLocalizations.errorNetworkRequestFailed),
+    SocketException() => (.connectionFailed, messages.networkRequestFailed),
     // A connection that died mid-request, its type erased to a bare
     // ClientException on the way to us, so that only the message
     // identifies it.  See #2417 for how these arise and why we match
@@ -398,10 +398,10 @@ Never _throwNetworkException(String routeName, Object cause) {
           // …and their one stray, from _HttpClientConnection.send:
           || message == 'Socket closed before request was sent'
           || _erasedSocketErrorMessages.contains(message) =>
-      (.connectionFailed, zulipLocalizations.errorNetworkRequestFailed),
+      (.connectionFailed, messages.networkRequestFailed),
     http.ClientException(:final message) => (.other, message),
     TlsException(:final message) => (.other, message),
-    _ => (.other, zulipLocalizations.errorNetworkRequestFailed),
+    _ => (.other, messages.networkRequestFailed),
   };
   throw NetworkException(routeName: routeName,
     kind: kind, cause: cause, message: message);
