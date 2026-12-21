@@ -26,6 +26,51 @@ const bool kProfileMode = bool.fromEnvironment('dart.vm.profile');
 /// in particular lib/api (#2335).
 const bool kDebugMode = !kReleaseMode && !kProfileMode;
 
+/// A small listener-notification base class, with no Flutter dependencies.
+///
+/// This has the same listener API as Flutter's `ChangeNotifier`, for model
+/// objects that live in libraries that must also load on the plain Dart VM,
+/// in particular lib/api (#2335).
+class ModelNotifier {
+  final List<void Function()> _listeners = [];
+
+  /// Whether any listeners are currently registered.
+  bool get hasListeners => _listeners.isNotEmpty;
+
+  /// Register [listener] to be called by [notifyListeners].
+  void addListener(void Function() listener) {
+    assert(!_disposed);
+    _listeners.add(listener);
+  }
+
+  /// Unregister [listener], if it was registered.
+  void removeListener(void Function() listener) {
+    _listeners.remove(listener);
+  }
+
+  /// Call all registered listeners.
+  ///
+  /// The listener list is copied first, so listeners may safely add or remove
+  /// listeners during notification.
+  void notifyListeners() {
+    assert(!_disposed);
+    for (final listener in List<void Function()>.of(_listeners)) {
+      listener();
+    }
+  }
+
+  /// Discard all listeners.
+  ///
+  /// Like `ChangeNotifier.dispose`, this should be the last call on the object.
+  void dispose() {
+    assert(!_disposed);
+    _listeners.clear();
+    _disposed = true;
+  }
+
+  bool _disposed = false;
+}
+
 /// Either a value, or the absence of a value.
 ///
 /// An `Option<T>` is either an `OptionSome` representing a `T` value,
