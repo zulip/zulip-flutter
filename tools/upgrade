@@ -18,7 +18,7 @@ this_dir=${BASH_SOURCE[0]%/*}
 
 ## CLI PARSING
 
-default_steps=(pod pub pub-major)
+default_steps=(swiftpm pub pub-major)
 
 usage() {
     cat <<EOF
@@ -33,7 +33,7 @@ Each step produces a Git commit if there were any changes.
 
 The steps are:
 
-  pod         Upgrade CocoaPods pods.
+  swiftpm     Upgrade Swift packages.
 
   flutter-local
               Upgrade Flutter and its supporting libraries.
@@ -42,27 +42,28 @@ The steps are:
               rather than finding the latest.
 
   pub         Upgrade pub packages within the constraints expressed
-              in pubspec.yaml, then upgrade pods to match.
+              in pubspec.yaml, then update Swift packages to match.
 
   pub-major   Upgrade pub packages to latest, editing pubspec.yaml,
-              then upgrade pods to match.  If there are any changes
-              here, the resulting commit is only a draft and requires
-              human editing and review.
+              then update Swift packages to match.  If there are any
+              changes here, the resulting commit is only a draft and
+              requires human editing and review.
 
 Options:
 
-  --no-pod    Skip running CocoaPods.  This is convenient for
+  --no-swiftpm
+              Skip updating Swift packages.  This is convenient for
               drafting a branch on Linux.
 EOF
 }
 
-opt_pod=y
+opt_swiftpm=y
 opt_steps=()
 while (( $# )); do
     case "$1" in
-        --no-pod)
-            opt_pod=; shift;;
-        pod|flutter-local|pub|pub-major)
+        --no-swiftpm)
+            opt_swiftpm=; shift;;
+        swiftpm|flutter-local|pub|pub-major)
             opt_steps+=("$1"); shift;;
         --help) usage; exit 0;;
         *) usage >&2; exit 2;;
@@ -79,14 +80,14 @@ fi
 rootdir=$(git rev-parse --show-toplevel)
 cd "$rootdir"
 
-check_have_cocoapods() {
-    [ -z "${opt_pod}" ] && return;
+check_have_xcodebuild() {
+    [ -z "${opt_swiftpm}" ] && return;
 
-    if ! type pod >/dev/null; then
-        echo >&2 "No \`pod\` command found."
+    if ! type xcodebuild >/dev/null; then
+        echo >&2 "No \`xcodebuild\` command found."
         echo >&2
-        echo >&2 "This script requires CocoaPods, in order to keep"
-        echo >&2 "the CocoaPods lockfiles in sync with our \`pubspec.lock\`."
+        echo >&2 "This script requires Xcode, in order to keep"
+        echo >&2 "the Swift package lockfiles in sync with our \`pubspec.lock\`."
         echo >&2 "Try running it in a development environment on macOS."
         return 1
     fi
@@ -121,33 +122,39 @@ check_pub_get_clean() {
     pub_get_known_clean=1
 }
 
-just_pod_update() {
-    [ -z "${opt_pod}" ] && return;
-    check_have_cocoapods
+just_swiftpm_update() {
+    [ -z "${opt_swiftpm}" ] && return;
+    check_have_xcodebuild
 
-    run_visibly pod update --project-directory=ios/
-    run_visibly pod update --project-directory=macos/
+    run_visibly resolve_swift_packages
 }
 
-upgrade_pod() {
-    if [ -z "${opt_pod}" ]; then
+upgrade_swiftpm() {
+    if [ -z "${opt_swiftpm}" ]; then
         echo >&2
-        echo >&2 "pod update: WARNING: skipping because --no-pod"
+        echo >&2 "swiftpm: WARNING: skipping because --no-swiftpm"
         return
     fi
 
-    check_have_cocoapods
+    check_have_xcodebuild
     check_no_uncommitted_or_untracked
     check_pub_get_clean
 
-    just_pod_update
+    # Resolve from scratch, to take the latest versions allowed.
+    # That includes clearing the package cache; otherwise
+    # resolving keeps any versions it recorded there.
+    rm -f {ios,macos}/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved \
+        {ios,macos}/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+    rm -rf build/{ios,macos}/SourcePackages
+
+    just_swiftpm_update
     if no_uncommitted_changes; then
-        echo >&2 "pod update: No changes."
+        echo >&2 "swiftpm: No changes."
         return
     fi
 
     git commit -a -m "\
-deps: Update CocoaPods pods (tools/upgrade pod)
+deps: Update Swift packages (tools/upgrade swiftpm)
 "
 }
 
@@ -228,7 +235,7 @@ EOF
 }
 
 upgrade_pub() {
-    check_have_cocoapods
+    check_have_xcodebuild
     check_no_uncommitted_or_untracked
     check_pub_get_clean
 
@@ -238,7 +245,7 @@ upgrade_pub() {
         return
     fi
 
-    just_pod_update
+    just_swiftpm_update
 
     # Some upgrades also cause various "generated_plugin_registrant"
     # or "generated_plugins" files to get updated: see commits
@@ -254,14 +261,14 @@ upgrade_pub() {
 deps: Upgrade packages within constraints (tools/upgrade pub)
 "
 
-    if [ -z "${opt_pod}" ]; then
+    if [ -z "${opt_swiftpm}" ]; then
         echo >&2
-        echo >&2 "flutter pub upgrade: WARNING: Podfile.lock files may be out of date because --no-pod"
+        echo >&2 "flutter pub upgrade: WARNING: Package.resolved files may be out of date because --no-swiftpm"
     fi
 }
 
 upgrade_pub_major() {
-    check_have_cocoapods
+    check_have_xcodebuild
     check_no_uncommitted_or_untracked
     check_pub_get_clean
 
@@ -271,7 +278,7 @@ upgrade_pub_major() {
         return
     fi
 
-    just_pod_update
+    just_swiftpm_update
 
     # TODO rerun build_runner; see upgrade_pub
 
@@ -307,9 +314,9 @@ If several unrelated packages were upgraded, and any of them require
 changes in our code, consider upgrading them in separate commits.
 EOF
 
-    if [ -z "${opt_pod}" ]; then
+    if [ -z "${opt_swiftpm}" ]; then
         echo >&2
-        echo >&2 "flutter pub upgrade --major-versions: WARNING: Podfile.lock files may be out of date because --no-pod"
+        echo >&2 "flutter pub upgrade --major-versions: WARNING: Package.resolved files may be out of date because --no-swiftpm"
     fi
 }
 
@@ -320,7 +327,7 @@ for step in "${opt_steps[@]}"; do
     echo "${divider_line}"
     echo "======== tools/upgrade ${step}"
     case "${step}" in
-        pod)       upgrade_pod ;;
+        swiftpm)   upgrade_swiftpm ;;
         flutter-local) upgrade_flutter_local ;;
         pub)       upgrade_pub ;;
         pub-major) upgrade_pub_major ;;
