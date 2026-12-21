@@ -45,4 +45,43 @@ void main() {
         .throws<Error>().identicalTo(myError);
     });
   });
+
+  group('ModelNotifier', () {
+    test('add/remove/notify listeners', () {
+      final notifier = ModelNotifier();
+      var callCount = 0;
+      void listener() => callCount += 1;
+
+      notifier.addListener(listener);
+      check(notifier.hasListeners).isTrue();
+      notifier.notifyListeners();
+      check(callCount).equals(1);
+
+      notifier.removeListener(listener);
+      check(notifier.hasListeners).isFalse();
+      notifier.notifyListeners();
+      check(callCount).equals(1);
+    });
+
+    test('notifyListeners uses a snapshot of the listeners', () {
+      final notifier = ModelNotifier();
+      var firstCount = 0;
+      var secondCount = 0;
+      late final void Function() second;
+      void first() {
+        firstCount += 1;
+        notifier.removeListener(first);
+        notifier.removeListener(second);
+      }
+      second = () => secondCount += 1;
+
+      notifier.addListener(first);
+      notifier.addListener(second);
+      notifier.notifyListeners();
+
+      check(firstCount).equals(1);
+      check(secondCount).equals(1);
+      check(notifier.hasListeners).isFalse();
+    });
+  });
 }

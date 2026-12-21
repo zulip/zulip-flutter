@@ -21,11 +21,13 @@ import '../host/android_notifications.dart';
 import '../host/ios_notifications.g.dart';
 import '../host/notifications.dart' as notif_pigeon;
 import '../log.dart';
+import 'binding_base.dart';
 import 'store.dart';
 
 export 'package:connectivity_plus/connectivity_plus.dart' show ConnectivityResult;
 export 'package:file_picker/file_picker.dart' show DarwinOptions, FileType;
 export 'package:image_picker/image_picker.dart' show ImageSource, XFile;
+export 'binding_base.dart';
 
 /// Alias for [url_launcher.LaunchMode].
 typedef UrlLaunchMode = url_launcher.LaunchMode;
@@ -48,11 +50,7 @@ typedef FirebaseRemoteMessage = firebase_messaging.RemoteMessage;
 /// [TestWidgetsFlutterBinding].
 /// This version is simplified because we don't (yet?) have enough complexity
 /// to put into these bindings to need to use mixins to split them up.
-abstract class ZulipBinding {
-  ZulipBinding() {
-    assert(_instance == null);
-    initInstance();
-  }
+abstract class ZulipBinding extends ZulipBindingBase {
 
   /// The single instance of [ZulipBinding].
   static ZulipBinding get instance => checkInstance(_instance);
@@ -78,9 +76,12 @@ abstract class ZulipBinding {
     return instance!;
   }
 
+  @override
   @protected
   @mustCallSuper
   void initInstance() {
+    super.initInstance();
+    assert(_instance == null);
     _instance = this;
   }
 
@@ -413,6 +414,25 @@ class PackageInfo {
   });
 }
 
+/// Extract the user-agent fields from the app's device-info value.
+UserAgentDeviceInfo? describeDeviceInfoForUserAgent(BaseDeviceInfo? info) =>
+  switch (info) {
+    null => null,
+    AndroidDeviceInfo(:final release) =>
+      UserAgentDeviceInfo('Android $release'),
+    IosDeviceInfo(:final systemVersion) =>
+      UserAgentDeviceInfo('iOS $systemVersion'),
+    MacOsDeviceInfo(
+      :final majorVersion,
+      :final minorVersion,
+      :final patchVersion) =>
+        UserAgentDeviceInfo('macOS $majorVersion.$minorVersion.$patchVersion'),
+    WindowsDeviceInfo() => const UserAgentDeviceInfo('Windows'),
+    LinuxDeviceInfo(:final name, :final versionId) =>
+      UserAgentDeviceInfo('Linux; $name${versionId != null ? ' $versionId' : ''}'),
+    _ => throw UnimplementedError(),
+  };
+
 // Pigeon generates methods under `@EventChannelApi` annotated classes
 // in global scope of the generated file. This is a helper class to
 // namespace the notification related Pigeon API under a single class.
@@ -571,6 +591,10 @@ class LiveZulipBinding extends ZulipBinding {
   BaseDeviceInfo? get syncDeviceInfo => _syncDeviceInfo;
   BaseDeviceInfo? _syncDeviceInfo;
 
+  @override
+  UserAgentDeviceInfo? get userAgentDeviceInfo => _userAgentDeviceInfo;
+  UserAgentDeviceInfo? _userAgentDeviceInfo;
+
   Future<BaseDeviceInfo?> _prefetchDeviceInfo() async {
     try {
       final info = await device_info_plus.DeviceInfoPlugin().deviceInfo;
@@ -586,6 +610,7 @@ class LiveZulipBinding extends ZulipBinding {
                                                                 versionId: info.versionId),
         _                                    => throw UnimplementedError(),
       };
+      _userAgentDeviceInfo = describeDeviceInfoForUserAgent(_syncDeviceInfo);
     } catch (e, st) {
       assert(debugLog('Failed to prefetch device info: $e\n$st')); // TODO(log)
     }
@@ -600,6 +625,10 @@ class LiveZulipBinding extends ZulipBinding {
   PackageInfo? get syncPackageInfo => _syncPackageInfo;
   PackageInfo? _syncPackageInfo;
 
+  @override
+  UserAgentPackageInfo? get userAgentPackageInfo => _userAgentPackageInfo;
+  UserAgentPackageInfo? _userAgentPackageInfo;
+
   Future<PackageInfo?> _prefetchPackageInfo() async {
     try {
       final info = await package_info_plus.PackageInfo.fromPlatform();
@@ -607,6 +636,10 @@ class LiveZulipBinding extends ZulipBinding {
         version: info.version,
         buildNumber: info.buildNumber,
         packageName: info.packageName,
+      );
+      _userAgentPackageInfo = UserAgentPackageInfo(
+        version: info.version,
+        buildNumber: info.buildNumber,
       );
     } catch (e, st) {
       assert(debugLog('Failed to prefetch package info: $e\n$st')); // TODO(log)

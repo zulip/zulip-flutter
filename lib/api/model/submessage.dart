@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../basic.dart';
 import '../../log.dart';
 import 'events.dart';
 
@@ -356,7 +356,7 @@ class UnknownPollEventSubmessage extends PollEventSubmessage {
 /// See also:
 /// - https://zulip.com/help/create-a-poll
 /// - https://github.com/zulip/zulip/blob/304d948416465c1a085122af5d752f03d6797003/web/shared/src/poll_data.ts
-class Poll extends ChangeNotifier {
+class Poll extends ModelNotifier {
   /// Construct a poll from submessages.
   ///
   /// For a poll Zulip widget, the first submessage's content contains a

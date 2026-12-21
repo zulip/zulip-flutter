@@ -7,8 +7,8 @@ import 'package:http_parser/http_parser.dart';
 import 'package:meta/meta.dart';
 
 import '../log.dart';
-import '../model/binding.dart';
-import '../model/localizations.dart';
+import '../model/binding_base.dart';
+import 'error_messages.dart';
 import 'exception.dart';
 
 /// The Zulip Server version below which we should refuse to connect.
@@ -107,10 +107,12 @@ class ApiConnection {
   ///  * API docs at <https://zulip.com/api/changelog>.
   int? zulipFeatureLevel;
 
-  /// Toggles the use of a user-agent generated via [ZulipBinding].
+  /// Toggles the use of a user-agent generated via the app's binding.
   ///
   /// When set to true, the user-agent will be generated using
-  /// [ZulipBinding.deviceInfo] and [ZulipBinding.packageInfo].
+  /// `ZulipBindingBase.userAgentDeviceInfo` and
+  /// `ZulipBindingBase.userAgentPackageInfo`. If no app binding is initialized,
+  /// as in a plain-Dart tool, those values are absent and the fallback is used.
   /// Otherwise, a fallback user-agent [kFallbackUserAgentHeader] will be used.
   final bool useBinding;
 
@@ -127,8 +129,9 @@ class ApiConnection {
       return;
     }
 
-    final deviceInfo = ZulipBinding.instance.syncDeviceInfo;
-    final packageInfo = ZulipBinding.instance.syncPackageInfo;
+    final binding = ZulipBindingBase.instance;
+    final deviceInfo = binding.userAgentDeviceInfo;
+    final packageInfo = binding.userAgentPackageInfo;
     if (deviceInfo == null || packageInfo == null) {
       request.headers.addAll(kFallbackUserAgentHeader);
       return;
@@ -371,19 +374,19 @@ const _erasedSocketErrorMessages = {
 /// Throw a [NetworkException] wrapping the given exception
 /// from the underlying HTTP client.
 Never _throwNetworkException(String routeName, Object cause) {
-  final zulipLocalizations = GlobalLocalizations.zulipLocalizations;
+  final messages = ApiErrorMessages.instance;
   final (NetworkExceptionKind kind, String message) = switch (cause) {
     // Our own abort: the timeout from [ApiConnection._withTimeout],
     // or a caller's abort trigger (see [ApiConnection.get]).  Skip the
     // exception's message: it names a package-internal mechanism
     // ("Request aborted by `abortTrigger`"), which wouldn't mean much to a user.
     http.RequestAbortedException() =>
-      (.connectionFailed, zulipLocalizations.errorNetworkRequestFailed),
+      (.connectionFailed, messages.networkRequestFailed),
     // A wrapped SocketException, like package:http's IOClient throws
     // for a connection failure.
     SocketException() && http.ClientException(:final message) =>
       (.connectionFailed, message),
-    SocketException() => (.connectionFailed, zulipLocalizations.errorNetworkRequestFailed),
+    SocketException() => (.connectionFailed, messages.networkRequestFailed),
     // A connection that died mid-request, its type erased to a bare
     // ClientException on the way to us, so that only the message
     // identifies it.  See #2417 for how these arise and why we match
@@ -398,10 +401,10 @@ Never _throwNetworkException(String routeName, Object cause) {
           // …and their one stray, from _HttpClientConnection.send:
           || message == 'Socket closed before request was sent'
           || _erasedSocketErrorMessages.contains(message) =>
-      (.connectionFailed, zulipLocalizations.errorNetworkRequestFailed),
+      (.connectionFailed, messages.networkRequestFailed),
     http.ClientException(:final message) => (.other, message),
     TlsException(:final message) => (.other, message),
-    _ => (.other, zulipLocalizations.errorNetworkRequestFailed),
+    _ => (.other, messages.networkRequestFailed),
   };
   throw NetworkException(routeName: routeName,
     kind: kind, cause: cause, message: message);
@@ -451,31 +454,20 @@ Map<String, String> authHeader({required String email, required String apiKey}) 
 const kFallbackUserAgentHeader = {'User-Agent': 'ZulipFlutter'};
 
 Map<String, String> userAgentHeader() {
-  final deviceInfo = ZulipBinding.instance.syncDeviceInfo;
-  final packageInfo = ZulipBinding.instance.syncPackageInfo;
+  final binding = ZulipBindingBase.instance;
+  final deviceInfo = binding.userAgentDeviceInfo;
+  final packageInfo = binding.userAgentPackageInfo;
   if (deviceInfo == null || packageInfo == null) {
     return kFallbackUserAgentHeader;
   }
   return _buildUserAgentHeader(deviceInfo, packageInfo);
 }
 
-Map<String, String> _buildUserAgentHeader(BaseDeviceInfo deviceInfo, PackageInfo packageInfo) {
-  final osInfo = switch (deviceInfo) {
-    AndroidDeviceInfo(
-      :var release)       => 'Android $release', // "Android 14"
-    IosDeviceInfo(
-      :var systemVersion) => 'iOS $systemVersion', // "iOS 17.4"
-    MacOsDeviceInfo(
-      :var majorVersion,
-      :var minorVersion,
-      :var patchVersion)  => 'macOS $majorVersion.$minorVersion.$patchVersion', // "macOS 14.5.0"
-    WindowsDeviceInfo()   => 'Windows', // "Windows"
-    LinuxDeviceInfo(
-      :var name,
-      :var versionId)     => 'Linux; $name${versionId != null ? ' $versionId' : ''}', // "Linux; Fedora Linux 40" or "Linux; Fedora Linux"
-    _                     => throw UnimplementedError(),
-  };
-  final PackageInfo(:version, :buildNumber) = packageInfo;
+Map<String, String> _buildUserAgentHeader(
+  UserAgentDeviceInfo deviceInfo, UserAgentPackageInfo packageInfo) {
+  final osInfo = deviceInfo.osInfo;
+  final version = packageInfo.version;
+  final buildNumber = packageInfo.buildNumber;
 
   // Possible examples:
   //  'ZulipFlutter/0.0.15+15 (Android 14)'

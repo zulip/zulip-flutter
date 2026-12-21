@@ -1,8 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-
-import '../model/localizations.dart';
+import 'error_messages.dart';
 
 /// Some kind of error from a Zulip API network request.
 sealed class ApiRequestException implements Exception {
@@ -133,7 +131,7 @@ class ZulipApiException extends HttpException {
   @override
   String toString() {
     final sb = StringBuffer();
-    sb.write('${objectRuntimeType(this, 'ZulipApiException')}:');
+    sb.write('ZulipApiException:');
     if (httpStatus != 400) sb.write(" $httpStatus");
     if (code != 'BAD_REQUEST') sb.write(" $code");
     if (data.isNotEmpty) sb.write(" ${jsonEncode(data)}");
@@ -169,8 +167,7 @@ class Server5xxException extends ServerException {
     required super.httpStatus,
     required super.data,
   }) : assert(500 <= httpStatus && httpStatus <= 599),
-       super(message: GlobalLocalizations.zulipLocalizations
-         .errorRequestFailed(httpStatus));
+       super(message: ApiErrorMessages.instance.requestFailed(httpStatus));
 }
 
 /// An error where the server's response doesn't match the Zulip API.
@@ -200,9 +197,7 @@ class MalformedServerResponseException extends ServerException {
     required super.data,
     this.causeException,
   }) : super(message: causeException == null
-         ? GlobalLocalizations.zulipLocalizations
-            .errorMalformedResponse(httpStatus)
-         : GlobalLocalizations.zulipLocalizations
-            .errorMalformedResponseWithCause(
+         ? ApiErrorMessages.instance.malformedResponse(httpStatus)
+         : ApiErrorMessages.instance.malformedResponseWithCause(
               httpStatus, causeException.toString()));
 }
