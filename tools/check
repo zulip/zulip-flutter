@@ -602,18 +602,9 @@ run_android() {
     flutter build appbundle
 }
 
-run_ios() {
-    # Omitted from this check:
-    #   pubspec.{yaml,lock} tools/check
-    files_check ios/ \
-    || return 0
-
-    # iOS builds require macOS and Xcode.
-    if [ "$(uname -s)" != "Darwin" ]; then
-        echo "Skipping ios suite (not on macOS)."
-        return 0
-    fi
-
+# Check that Flutter's tooling has no automated changes to make
+# in ios/ and macos/, such as migrating our Xcode projects.
+check_no_flutter_tooling_changes() {
     local build_opts=(
         ${opt_no_pub:+--no-pub}
     )
@@ -639,8 +630,27 @@ run_ios() {
     check_no_changes "changes to ios" ios/ \
     || return
 
-    check_no_changes "changes to macos" macos/ \
+    check_no_changes "changes to macos" macos/
+}
+
+run_ios() {
+    # Omitted from this check:
+    #   pubspec.{yaml,lock} tools/check
+    files_check ios/ \
+    || return 0
+
+    # iOS builds require macOS and Xcode.
+    if [ "$(uname -s)" != "Darwin" ]; then
+        echo "Skipping ios suite (not on macOS)."
+        return 0
+    fi
+
+    check_no_flutter_tooling_changes \
     || return
+
+    local build_opts=(
+        ${opt_no_pub:+--no-pub}
+    )
 
     if_verbose echo "Building for iOS (in release mode)..."
 
