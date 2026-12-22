@@ -441,6 +441,23 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
+    testWidgets('app bar shows sender name and avatar even if sender muted', (tester) async {
+      prepareBoringImageHttpClient();
+      final sender = eg.user(fullName: 'Sender name', avatarUrl: '/foo.png');
+      final message = eg.streamMessage(sender: sender);
+      await setupPage(tester, message: message, thumbnailUrl: null, users: [sender]);
+      await store.setMutedUsers([sender.userId]);
+      await tester.pump();
+      check(store.isUserMuted(sender.userId)).isTrue();
+
+      check(find.descendant(of: find.byType(AppBar),
+        matching: find.textContaining(findRichText: true, 'Sender name'))).findsOne();
+      check(find.descendant(of: find.byType(Avatar),
+        matching: find.byType(RealmContentNetworkImage))).findsOne();
+
+      debugNetworkImageHttpClientProvider = null;
+    });
+
     testWidgets('header and footer hidden and shown by tapping image', (tester) async {
       prepareBoringImageHttpClient();
       final message = eg.streamMessage(sender: eg.otherUser);
