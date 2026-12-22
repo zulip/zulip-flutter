@@ -20,6 +20,7 @@ import 'package:zulip/model/localizations.dart';
 import 'package:zulip/model/narrow.dart';
 import 'package:zulip/model/store.dart';
 import 'package:zulip/widgets/app.dart';
+import 'package:zulip/widgets/icons.dart';
 import 'package:zulip/widgets/image.dart';
 import 'package:zulip/widgets/lightbox.dart';
 import 'package:zulip/widgets/message_list.dart';
@@ -27,10 +28,12 @@ import 'package:zulip/widgets/user.dart';
 
 import '../api/fake_api.dart';
 import '../example_data.dart' as eg;
+import '../flutter_checks.dart';
 import '../model/binding.dart';
 import '../model/content_test.dart';
 import '../model/test_store.dart';
 import '../stdlib_checks.dart';
+import '../test_clipboard.dart';
 import '../test_images.dart';
 import 'dialog_checks.dart';
 import 'test_app.dart';
@@ -458,6 +461,21 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
+    testWidgets('copy link button copies image URL', (tester) async {
+      prepareBoringImageHttpClient();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          SystemChannels.platform,
+          MockClipboard().handleMethodCall);
+      await setupPage(tester, thumbnailUrl: null);
+
+      await tester.tap(find.byIcon(ZulipIcons.copy));
+      await tester.pump();
+      check((await Clipboard.getData('text/plain'))!).text.equals(src.toString());
+
+      debugNetworkImageHttpClientProvider = null;
+    });
+
     testWidgets('header and footer hidden and shown by tapping image', (tester) async {
       prepareBoringImageHttpClient();
       final message = eg.streamMessage(sender: eg.otherUser);
@@ -479,7 +497,6 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
-    // TODO test _CopyLinkButton
     // TODO test image doesn't change size when header and footer hidden/shown
     // TODO test image doesn't show in inset area by default, but does if user zooms/pans it there
     //
