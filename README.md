@@ -376,11 +376,6 @@ If you don't have convenient access to a Mac, then just mention
 clearly in your PR that the upgrade needs syncing for CocoaPods,
 and someone else can do it before merging the PR.
 
-(Ideally we would validate these automatically in CI: [#329][].
-Several other kinds of generated files are already validated in CI.)
-
-[#329]: https://github.com/zulip/zulip-flutter/issues/329
-
 
 ### Code formatting
 
