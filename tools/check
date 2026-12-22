@@ -627,10 +627,7 @@ check_no_flutter_tooling_changes() {
     flutter build macos "${build_opts[@]}" --config-only \
     || return
 
-    check_no_changes "changes to ios" ios/ \
-    || return
-
-    check_no_changes "changes to macos" macos/
+    check_no_changes "changes from Flutter tooling" ios/ macos/
 }
 
 run_ios() {
