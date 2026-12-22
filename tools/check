@@ -603,19 +603,13 @@ run_android() {
 }
 
 # Check that Flutter's tooling has no automated changes to make
-# in ios/ and macos/, such as migrating our Xcode projects.
+# in ios/ and macos/, such as migrating our Xcode projects
+# or updating the Package.resolved files.
 check_no_flutter_tooling_changes() {
-    local build_opts=(
-        ${opt_no_pub:+--no-pub}
-    )
-
     check_no_uncommitted_or_untracked ios/ macos/ \
     || return
 
     if_verbose echo "Checking for automated changes from Flutter tooling..."
-
-    flutter build ios "${build_opts[@]}" --config-only \
-    || return
 
     # Check macos/ too, because desktop platforms are supported for dev:
     #   https://github.com/zulip/zulip-flutter#desktop-support
@@ -624,7 +618,7 @@ check_no_flutter_tooling_changes() {
     # since GitHub's macOS-based runners use a lot of our free quota:
     #   https://github.com/zulip/zulip-flutter/issues/329#issue-1950704934
     # .)
-    flutter build macos "${build_opts[@]}" --config-only \
+    resolve_swift_packages ${opt_no_pub:+--no-pub} \
     || return
 
     check_no_changes "changes from Flutter tooling" ios/ macos/
