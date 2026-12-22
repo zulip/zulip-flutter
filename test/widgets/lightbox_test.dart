@@ -497,15 +497,38 @@ void main() {
       debugNetworkImageHttpClientProvider = null;
     });
 
-    // TODO test image doesn't change size when header and footer hidden/shown
-    // TODO test image doesn't show in inset area by default, but does if user zooms/pans it there
-    //
-    // A draft version of some of those desired tests:
-    //   https://github.com/zulip/zulip-flutter/commit/ec4078d459da749f16511b826c5f7c398b0fb874
-    // Discussion related to that draft:
-    //   https://github.com/zulip/zulip-flutter/pull/833#discussion_r1688762292
-    //   https://github.com/zulip/zulip-flutter/pull/833#pullrequestreview-2200433626
-    //   https://github.com/zulip/zulip-flutter/pull/833#issuecomment-2251782337
+    testWidgets('image size unchanged when header and footer hidden and shown', (tester) async {
+      prepareBoringImageHttpClient();
+      await setupPage(tester, thumbnailUrl: null);
+      final rect = tester.getRect(find.byType(Image));
+
+      await tester.tap(find.byType(ZulipApp));
+      await tester.pump();
+      check(tester.getRect(find.byType(Image))).equals(rect);
+
+      await tester.tap(find.byType(ZulipApp));
+      await tester.pump();
+      check(tester.getRect(find.byType(Image))).equals(rect);
+
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('image kept out of insets, but can be zoomed into them', (tester) async {
+      // At the test's device pixel ratio of 3, this is 50 logical pixels.
+      tester.view.padding = const FakeViewPadding(
+        left: 150, top: 150, right: 150, bottom: 150);
+      addTearDown(tester.view.reset);
+      prepareBoringImageHttpClient();
+      await setupPage(tester, thumbnailUrl: null);
+      check(tester.getRect(find.byType(Image)))
+        .equals(const Rect.fromLTRB(50, 50, 800 - 50, 600 - 50));
+      // The viewer spans the whole screen, insets included,
+      // so a zoomed image can extend into them.
+      check(tester.getRect(find.byType(InteractiveViewer)))
+        .equals(const Rect.fromLTRB(0, 0, 800, 600));
+
+      debugNetworkImageHttpClientProvider = null;
+    });
 
     group('image loading', () {
       final thumbnailUrl = Uri.parse('https://chat.example/lightbox-image-thumbnail.png');
