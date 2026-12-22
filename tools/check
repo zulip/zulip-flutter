@@ -36,7 +36,7 @@ this_dir=${BASH_SOURCE[0]%/*}
 default_suites=(
     analyze test
     flutter_version
-    build_runner l10n drift pigeon icons swift_format
+    build_runner l10n drift pigeon icons swift_format swiftpm
     android ios  # These take multiple minutes in CI, so do them last.
 )
 
@@ -602,6 +602,47 @@ run_android() {
     flutter build appbundle
 }
 
+# Check that Flutter's tooling has no automated changes to make
+# in ios/ and macos/, such as migrating our Xcode projects
+# or updating the Package.resolved files.
+check_no_flutter_tooling_changes() {
+    # With `--fix`, nothing gets cleaned up, so existing changes are safe.
+    # Allow them, because adding a plugin causes one in macos/,
+    # from `flutter pub get`.
+    [ -n "${opt_fix}" ] \
+    || check_no_uncommitted_or_untracked ios/ macos/ \
+    || return
+
+    if_verbose echo "Checking for automated changes from Flutter tooling..."
+
+    # Check macos/ too, because desktop platforms are supported for dev:
+    #   https://github.com/zulip/zulip-flutter#desktop-support
+    # (This could live in its own suite. If doing that, we'd probably
+    # still want to run it in the same GitHub CI workflow as the iOS build,
+    # since GitHub's macOS-based runners use a lot of our free quota:
+    #   https://github.com/zulip/zulip-flutter/issues/329#issue-1950704934
+    # .)
+    resolve_swift_packages ${opt_no_pub:+--no-pub} \
+    || return
+
+    check_no_changes "changes from Flutter tooling" ios/ macos/
+}
+
+run_swiftpm() {
+    # Omitted from this check:
+    #   pubspec.yaml tools/check
+    files_check pubspec.lock ios/ macos/ \
+    || return 0
+
+    # Resolving Swift packages requires macOS and Xcode.
+    if [ "$(uname -s)" != "Darwin" ]; then
+        echo "Skipping swiftpm suite (not on macOS)."
+        return 0
+    fi
+
+    check_no_flutter_tooling_changes
+}
+
 run_ios() {
     # Omitted from this check:
     #   pubspec.{yaml,lock} tools/check
@@ -614,33 +655,12 @@ run_ios() {
         return 0
     fi
 
+    check_no_flutter_tooling_changes \
+    || return
+
     local build_opts=(
         ${opt_no_pub:+--no-pub}
     )
-
-    check_no_uncommitted_or_untracked ios/ macos/ \
-    || return
-
-    if_verbose echo "Checking for automated changes from Flutter tooling..."
-
-    flutter build ios "${build_opts[@]}" --config-only \
-    || return
-
-    # Check macos/ too, because desktop platforms are supported for dev:
-    #   https://github.com/zulip/zulip-flutter#desktop-support
-    # (This could live in its own suite. If doing that, we'd probably
-    # still want to run it in the same GitHub CI workflow as the iOS build,
-    # since GitHub's macOS-based runners use a lot of our free quota:
-    #   https://github.com/zulip/zulip-flutter/issues/329#issue-1950704934
-    # .)
-    flutter build macos "${build_opts[@]}" --config-only \
-    || return
-
-    check_no_changes "changes to ios" ios/ \
-    || return
-
-    check_no_changes "changes to macos" macos/ \
-    || return
 
     if_verbose echo "Building for iOS (in release mode)..."
 
@@ -764,6 +784,7 @@ for suite in "${opt_suites[@]}"; do
         pigeon)       maybe_time "$suite" run_pigeon ;;
         icons)        maybe_time "$suite" run_icons ;;
         swift_format) maybe_time "$suite" run_swift_format ;;
+        swiftpm)      maybe_time "$suite" run_swiftpm ;;
         android)      maybe_time "$suite" run_android ;;
         ios)          maybe_time "$suite" run_ios ;;
         shellcheck)   maybe_time "$suite" run_shellcheck ;;

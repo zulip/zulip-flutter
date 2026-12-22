@@ -33,3 +33,26 @@ pubspec_flutter_version() {
     # shellcheck disable=SC2034 # Output variable
     flutter_commit="${parsed[1]}"
 }
+
+# Resolve the Swift packages for our iOS and macOS builds,
+# updating the Package.resolved files where needed.
+#
+# This also makes any other automated changes that Flutter's tooling
+# has for ios/ and macos/, such as migrating our Xcode projects.
+#
+# Any arguments are passed on to `flutter build`.
+resolve_swift_packages() {
+    local platform
+    for platform in ios macos; do
+        flutter build "${platform}" --config-only "$@" \
+        || return
+
+        # That resolves Swift packages for the Xcode project.
+        # Resolve them for the workspace too, which has its own
+        # Package.resolved, and is what builds use.
+        xcodebuild -resolvePackageDependencies -quiet \
+            -workspace "${platform}"/Runner.xcworkspace -scheme Runner \
+            -clonedSourcePackagesDirPath build/"${platform}"/SourcePackages \
+        || return
+    done
+}

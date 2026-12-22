@@ -1,7 +1,6 @@
 // Configuration settings file format documentation can be found at:
 // https://help.apple.com/xcode/#/dev745c5c974
 
-// This should match the value in ios/Podfile.
 IPHONEOS_DEPLOYMENT_TARGET=15.0
 
 DEVELOPMENT_TEAM=66KHCWMEYB
