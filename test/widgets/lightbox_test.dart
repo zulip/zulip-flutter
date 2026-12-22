@@ -236,8 +236,13 @@ void main() {
     final imageFinder = find.byWidgetPredicate(
       (widget) => widget is RealmContentNetworkImage && widget.src == imageSrcUrl);
 
-    Future<void> setupMessageListPage(WidgetTester tester) async {
+    Future<void> setupMessageListPage(WidgetTester tester, {
+      List<Message>? messages,
+    }) async {
       addTearDown(testBinding.reset);
+      // An earlier test's lightbox leaves the full-size image in the cache,
+      // which would make the hero fly that instead of the thumbnail.
+      imageCache.clear();
       final subscription = eg.subscription(channel);
       await testBinding.globalStore.add(eg.selfAccount, eg.initialSnapshot(
         streams: [channel], subscriptions: [subscription]));
@@ -246,7 +251,7 @@ void main() {
       await store.addUser(eg.selfUser);
 
       connection.prepare(json:
-        eg.newestGetMessagesResult(foundOldest: true, messages: [message]).toJson());
+        eg.newestGetMessagesResult(foundOldest: true, messages: messages ?? [message]).toJson());
       await tester.pumpWidget(TestZulipApp(accountId: eg.selfAccount.id,
         child: MessageListPage(initNarrow: const CombinedFeedNarrow())));
       await tester.pumpAndSettle();
@@ -334,6 +339,29 @@ void main() {
         check(getElementRect(firstElement)).equals(firstImagePosition);
         check(getElementRect(secondElement)).equals(secondImagePosition);
       }
+
+      debugNetworkImageHttpClientProvider = null;
+    });
+
+    testWidgets('hero animation from the tapped one of two identical images in a message', (tester) async {
+      // Regression test for: https://github.com/zulip/zulip-flutter/issues/44
+      prepareBoringImageHttpClient();
+      await setupMessageListPage(tester, messages: [
+        eg.streamMessage(stream: channel, topic: 'test topic',
+          contentMarkdown: ContentExample.imagePreviewSingle.html * 2),
+      ]);
+      final listImageFinder = find.descendant(
+        of: find.byType(MessageListPage), matching: imageFinder);
+      check(listImageFinder).findsExactly(2);
+      final otherImagePosition = tester.getRect(listImageFinder.first);
+
+      await tester.tap(listImageFinder.last);
+      await tester.pump();
+      // pump to start hero animation
+      await tester.pump();
+      // The hero flying from the tapped image hides it; the other stays.
+      check(listImageFinder).findsOne();
+      check(tester.getRect(listImageFinder)).equals(otherImagePosition);
 
       debugNetworkImageHttpClientProvider = null;
     });

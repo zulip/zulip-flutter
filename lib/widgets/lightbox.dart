@@ -41,7 +41,6 @@ class _LightboxHeroTag {
   /// different message lists that happen to have the same message.
   /// It also distinguishes different copies of the same image
   /// in a given message list.
-  // TODO: write a regression test for #44, duplicate images within a message
   final BuildContext messageImageContext;
 
   /// The image source URL.
