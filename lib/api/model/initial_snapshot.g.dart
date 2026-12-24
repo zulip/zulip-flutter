@@ -120,6 +120,7 @@ InitialSnapshot _$InitialSnapshotFromJson(
         unknownValue: RealmVideoChatProvider.unknown,
       ) ??
       RealmVideoChatProvider.unknown,
+  realmJitsiServerUrl: json['realm_jitsi_server_url'] as String?,
   realmWaitingPeriodThreshold: (json['realm_waiting_period_threshold'] as num)
       .toInt(),
   realmMessageContentDeleteLimitSeconds:
@@ -144,6 +145,7 @@ InitialSnapshot _$InitialSnapshotFromJson(
           .toList() ??
       [],
   serverEmojiDataUrl: Uri.parse(json['server_emoji_data_url'] as String),
+  serverJitsiServerUrl: json['server_jitsi_server_url'] as String?,
   eventQueueLongpollTimeoutSeconds:
       (json['event_queue_longpoll_timeout_seconds'] as num).toInt(),
   realmModerationRequestChannelId:
@@ -218,6 +220,7 @@ Map<String, dynamic> _$InitialSnapshotToJson(
   'realm_mandatory_topics': instance.realmMandatoryTopics,
   'realm_name': instance.realmName,
   'realm_video_chat_provider': instance.realmVideoChatProvider,
+  'realm_jitsi_server_url': instance.realmJitsiServerUrl,
   'realm_waiting_period_threshold': instance.realmWaitingPeriodThreshold,
   'realm_message_content_delete_limit_seconds':
       instance.realmMessageContentDeleteLimitSeconds,
@@ -231,6 +234,7 @@ Map<String, dynamic> _$InitialSnapshotToJson(
   'max_file_upload_size_mib': instance.maxFileUploadSizeMib,
   'server_thumbnail_formats': instance.serverThumbnailFormats,
   'server_emoji_data_url': instance.serverEmojiDataUrl.toString(),
+  'server_jitsi_server_url': instance.serverJitsiServerUrl,
   'event_queue_longpoll_timeout_seconds':
       instance.eventQueueLongpollTimeoutSeconds,
   'realm_moderation_request_channel_id':

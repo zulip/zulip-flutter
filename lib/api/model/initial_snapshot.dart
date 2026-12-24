@@ -107,6 +107,8 @@ class InitialSnapshot {
   @JsonKey(unknownEnumValue: RealmVideoChatProvider.unknown)
   final RealmVideoChatProvider realmVideoChatProvider;
 
+  final String? realmJitsiServerUrl;
+
   /// The number of days until a user's account is treated as a full member.
   ///
   /// Search for "realm_waiting_period_threshold" in https://zulip.com/api/register-queue.
@@ -134,6 +136,8 @@ class InitialSnapshot {
   final List<ThumbnailFormat> serverThumbnailFormats;
 
   final Uri serverEmojiDataUrl;
+
+  final String? serverJitsiServerUrl;
 
   final int eventQueueLongpollTimeoutSeconds;
 
@@ -213,6 +217,7 @@ class InitialSnapshot {
     required this.realmMandatoryTopics,
     required this.realmName,
     required this.realmVideoChatProvider,
+    required this.realmJitsiServerUrl,
     required this.realmWaitingPeriodThreshold,
     required this.realmMessageContentDeleteLimitSeconds,
     required this.realmAllowMessageEditing,
@@ -224,6 +229,7 @@ class InitialSnapshot {
     required this.maxFileUploadSizeMib,
     required this.serverThumbnailFormats,
     required this.serverEmojiDataUrl,
+    required this.serverJitsiServerUrl,
     required this.eventQueueLongpollTimeoutSeconds,
     required this.realmModerationRequestChannelId,
     required this.realmEmptyTopicDisplayName,
