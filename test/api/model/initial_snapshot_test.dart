@@ -7,6 +7,14 @@ import '../../example_data.dart' as eg;
 import '../../stdlib_checks.dart';
 
 void main() {
+  test('realmVideoChatProvider: accept unknown values', () {
+    final json = deepToJson(eg.initialSnapshot()) as Map<String, dynamic>;
+    // An ID no provider has; servers may add providers we don't know about.
+    json['realm_video_chat_provider'] = 1000;
+    check(InitialSnapshot.fromJson(json).realmVideoChatProvider)
+      .equals(RealmVideoChatProvider.unknown);
+  });
+
   test('UnreadMessagesSnapshot from json recognizes channels as streams', () {
     final snapshot = UnreadMessagesSnapshot.fromJson({
       'count': 1,

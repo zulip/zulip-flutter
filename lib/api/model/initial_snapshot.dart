@@ -104,6 +104,9 @@ class InitialSnapshot {
 
   final String realmName;
 
+  @JsonKey(unknownEnumValue: RealmVideoChatProvider.unknown)
+  final RealmVideoChatProvider realmVideoChatProvider;
+
   /// The number of days until a user's account is treated as a full member.
   ///
   /// Search for "realm_waiting_period_threshold" in https://zulip.com/api/register-queue.
@@ -209,6 +212,7 @@ class InitialSnapshot {
     required this.realmTopicsPolicy,
     required this.realmMandatoryTopics,
     required this.realmName,
+    required this.realmVideoChatProvider,
     required this.realmWaitingPeriodThreshold,
     required this.realmMessageContentDeleteLimitSeconds,
     required this.realmAllowMessageEditing,
@@ -275,6 +279,30 @@ enum RealmTopicsPolicy {
   allowEmptyTopic,
   disableEmptyTopic,
   unknown;
+}
+
+/// A value of [InitialSnapshot.realmVideoChatProvider].
+///
+/// For docs, search for "realm_video_chat_provider:"
+/// in <https://zulip.com/api/register-queue>.
+@JsonEnum(valueField: 'apiValue')
+enum RealmVideoChatProvider {
+  none(apiValue: 0),
+  jitsiMeet(apiValue: 1),
+  zoomUserOAuth(apiValue: 3),
+  bigBlueButton(apiValue: 4),
+  zoomServerToServerOAuth(apiValue: 5),
+  constructorGroups(apiValue: 6),
+  nextcloudTalk(apiValue: 7),
+  webexUserOAuth(apiValue: 8),
+  googleMeetUserOAuth(apiValue: 9),
+  unknown(apiValue: null);
+
+  const RealmVideoChatProvider({required this.apiValue});
+
+  final int? apiValue;
+
+  int? toJson() => apiValue;
 }
 
 /// An item in `realm_default_external_accounts`.
