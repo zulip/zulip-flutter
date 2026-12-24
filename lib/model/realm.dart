@@ -45,6 +45,8 @@ mixin RealmStore on PerAccountStoreBase, UserGroupStore {
   /// and filtered to those with `animated: false`.
   List<ThumbnailFormat> get sortedStillThumbnailFormats;
 
+  String? get serverJitsiServerUrl;
+
   List<ReportMessageType>? get serverReportMessageTypes; // TODO(server-12)
 
   //|//////////////////////////////////////////////////////////////
@@ -61,6 +63,7 @@ mixin RealmStore on PerAccountStoreBase, UserGroupStore {
   GroupSettingValue? get realmCanDeleteAnyMessageGroup; // TODO(server-10)
   GroupSettingValue? get realmCanDeleteOwnMessageGroup; // TODO(server-10)
   bool get realmEnableReadReceipts;
+  String? get realmJitsiServerUrl;
   RealmTopicsPolicy? get realmTopicsPolicy; // TODO(server-11)
   bool? get realmMandatoryTopics; // TODO(server-11) Remove deprecated setting.
   int get maxFileUploadSizeMib;
@@ -70,6 +73,7 @@ mixin RealmStore on PerAccountStoreBase, UserGroupStore {
       : Duration(seconds: realmMessageContentEditLimitSeconds!);
   int? get realmMessageContentEditLimitSeconds;
   bool get realmPresenceDisabled;
+  RealmVideoChatProvider get realmVideoChatProvider;
   int get realmWaitingPeriodThreshold;
 
   //|//////////////////////////////
@@ -201,6 +205,8 @@ mixin ProxyRealmStore on RealmStore {
   @override
   List<ThumbnailFormat> get sortedStillThumbnailFormats => realmStore.sortedStillThumbnailFormats;
   @override
+  String? get serverJitsiServerUrl => realmStore.serverJitsiServerUrl;
+  @override
   List<ReportMessageType>? get serverReportMessageTypes => realmStore.serverReportMessageTypes;
   @override
   bool get realmAllowMessageEditing => realmStore.realmAllowMessageEditing;
@@ -210,6 +216,8 @@ mixin ProxyRealmStore on RealmStore {
   GroupSettingValue? get realmCanDeleteOwnMessageGroup => realmStore.realmCanDeleteOwnMessageGroup;
   @override
   bool get realmEnableReadReceipts => realmStore.realmEnableReadReceipts;
+  @override
+  String? get realmJitsiServerUrl => realmStore.realmJitsiServerUrl;
   @override
   RealmTopicsPolicy? get realmTopicsPolicy => realmStore.realmTopicsPolicy;
   @override
@@ -222,6 +230,8 @@ mixin ProxyRealmStore on RealmStore {
   int? get realmMessageContentEditLimitSeconds => realmStore.realmMessageContentEditLimitSeconds;
   @override
   bool get realmPresenceDisabled => realmStore.realmPresenceDisabled;
+  @override
+  RealmVideoChatProvider get realmVideoChatProvider => realmStore.realmVideoChatProvider;
   @override
   int get realmWaitingPeriodThreshold => realmStore.realmWaitingPeriodThreshold;
   @override
@@ -281,10 +291,12 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
       initialSnapshot.serverThumbnailFormats, animated: true),
     _sortedStillThumbnailFormats = _filterAndSortThumbnailFormats(
       initialSnapshot.serverThumbnailFormats, animated: false),
+    serverJitsiServerUrl = initialSnapshot.serverJitsiServerUrl,
     serverReportMessageTypes = initialSnapshot.serverReportMessageTypes,
     realmAllowMessageEditing = initialSnapshot.realmAllowMessageEditing,
     realmCanDeleteAnyMessageGroup = initialSnapshot.realmCanDeleteAnyMessageGroup,
     realmCanDeleteOwnMessageGroup = initialSnapshot.realmCanDeleteOwnMessageGroup,
+    realmJitsiServerUrl = initialSnapshot.realmJitsiServerUrl,
     realmTopicsPolicy = initialSnapshot.realmTopicsPolicy,
     realmMandatoryTopics = initialSnapshot.realmMandatoryTopics,
     maxFileUploadSizeMib = initialSnapshot.maxFileUploadSizeMib,
@@ -292,6 +304,7 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
     realmMessageContentEditLimitSeconds = initialSnapshot.realmMessageContentEditLimitSeconds,
     realmEnableReadReceipts = initialSnapshot.realmEnableReadReceipts,
     realmPresenceDisabled = initialSnapshot.realmPresenceDisabled,
+    realmVideoChatProvider = initialSnapshot.realmVideoChatProvider,
     realmWaitingPeriodThreshold = initialSnapshot.realmWaitingPeriodThreshold,
     realmWildcardMentionPolicy = initialSnapshot.realmWildcardMentionPolicy,
     realmDeleteOwnMessagePolicy = initialSnapshot.realmDeleteOwnMessagePolicy,
@@ -443,6 +456,9 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
   final List<ThumbnailFormat> _sortedStillThumbnailFormats;
 
   @override
+  final String? serverJitsiServerUrl;
+
+  @override
   final List<ReportMessageType>? serverReportMessageTypes;
 
   @override
@@ -453,6 +469,8 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
   final GroupSettingValue? realmCanDeleteOwnMessageGroup;
   @override
   final bool realmEnableReadReceipts;
+  @override
+  final String? realmJitsiServerUrl;
   @override
   final RealmTopicsPolicy? realmTopicsPolicy;
   @override
@@ -465,6 +483,8 @@ class RealmStoreImpl extends HasUserGroupStore with RealmStore {
   final int? realmMessageContentEditLimitSeconds;
   @override
   final bool realmPresenceDisabled;
+  @override
+  final RealmVideoChatProvider realmVideoChatProvider;
   @override
   final int realmWaitingPeriodThreshold;
 
