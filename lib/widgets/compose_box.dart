@@ -1284,6 +1284,63 @@ class _AttachFromCameraButton extends _AttachUploadsButton {
   }
 }
 
+/// A button to insert a link to a new video call,
+/// using the organization's configured provider.
+///
+/// Callers should check [isAvailable] before showing this.
+class _AddVideoCallButton extends StatelessWidget {
+  const _AddVideoCallButton({required this.controller, required this.enabled});
+
+  final ComposeBoxController controller;
+  final bool enabled;
+
+  /// Whether we support creating calls with the organization's provider.
+  static bool isAvailable(PerAccountStore store) {
+    return switch (store.realmVideoChatProvider) {
+      .jitsiMeet => _jitsiServerUrl(store) != null,
+      // TODO(#1824): support more providers
+      _ => false,
+    };
+  }
+
+  static String? _jitsiServerUrl(PerAccountStore store) =>
+    store.realmJitsiServerUrl ?? store.serverJitsiServerUrl;
+
+  static String _generateJitsiCallUrl(String serverUrl) {
+    // Anyone who guesses the ID can join the call, so it must be unpredictable.
+    final rand = Random.secure();
+    final callId = List.generate(15, (_) => rand.nextInt(10)).join();
+    final base = serverUrl.endsWith('/') ? serverUrl : '$serverUrl/';
+    return '$base$callId#config.startWithVideoMuted=false';
+  }
+
+  void _handlePress(BuildContext context) {
+    final store = PerAccountStoreWidget.of(context);
+    final zulipLocalizations = ZulipLocalizations.of(context);
+
+    final jitsiServerUrl = _jitsiServerUrl(store);
+    if (jitsiServerUrl == null) return;
+
+    final link = inlineLink(zulipLocalizations.composeBoxVideoCallLinkText,
+      _generateJitsiCallUrl(jitsiServerUrl));
+    final content = controller.content;
+    content.value = content.value.replaced(content.insertionIndex(), '$link\n\n');
+    controller.contentFocusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final designVariables = DesignVariables.of(context);
+    final zulipLocalizations = ZulipLocalizations.of(context);
+    return SizedBox(
+      width: _composeButtonSize,
+      child: IconButton(
+        icon: Icon(ZulipIcons.video, color: designVariables.foreground.withFadedAlpha(0.5)),
+        tooltip: zulipLocalizations.composeBoxAddVideoCallTooltip,
+        onPressed: enabled ? () => _handlePress(context) : null));
+  }
+}
+
 class _SendButton extends StatefulWidget {
   const _SendButton({required this.controller, required this.getDestination});
 
@@ -1524,11 +1581,14 @@ abstract class _ComposeBoxBody extends StatelessWidget {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(4)))));
 
+    final store = PerAccountStoreWidget.of(context);
     final composeButtonsEnabled = getComposeButtonsEnabled(context);
     final composeButtons = [
       _AttachFileButton(controller: controller, enabled: composeButtonsEnabled),
       _AttachMediaButton(controller: controller, enabled: composeButtonsEnabled),
       _AttachFromCameraButton(controller: controller, enabled: composeButtonsEnabled),
+      if (_AddVideoCallButton.isAvailable(store))
+        _AddVideoCallButton(controller: controller, enabled: composeButtonsEnabled),
     ];
 
     final topicInput = buildTopicInput();
