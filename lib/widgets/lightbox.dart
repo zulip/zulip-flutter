@@ -41,7 +41,6 @@ class _LightboxHeroTag {
   /// different message lists that happen to have the same message.
   /// It also distinguishes different copies of the same image
   /// in a given message list.
-  // TODO: write a regression test for #44, duplicate images within a message
   final BuildContext messageImageContext;
 
   /// The image source URL.
@@ -211,7 +210,6 @@ class _LightboxPageLayoutState extends State<_LightboxPageLayout> {
             child: RichText(
               text: TextSpan(children: [
                 TextSpan(
-                  // TODO write a test where the sender is muted; check this and avatar
                   text: '${store.senderDisplayName(widget.message, replaceIfMuted: false)}\n',
 
                   // Restate default
