@@ -598,6 +598,9 @@ class ZulipLocalizationsEs extends ZulipLocalizations {
   String get composeBoxAttachFromCameraTooltip => 'Toma una foto';
 
   @override
+  String get composeBoxAddVideoCallTooltip => 'Add video call';
+
+  @override
   String get composeBoxGenericContentHint => 'Escribir un mensaje';
 
   @override
@@ -655,6 +658,9 @@ class ZulipLocalizationsEs extends ZulipLocalizations {
   String composeBoxUploadingFilename(String filename) {
     return 'Cargando $filename…';
   }
+
+  @override
+  String get composeBoxVideoCallLinkText => 'Join video call.';
 
   @override
   String composeBoxLoadingMessage(int messageId) {

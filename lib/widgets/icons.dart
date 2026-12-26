@@ -238,6 +238,9 @@ abstract final class ZulipIcons {
   /// The Zulip custom icon "unmute".
   static const IconData unmute = IconData(0xf146, fontFamily: "Zulip Icons");
 
+  /// The Zulip custom icon "video".
+  static const IconData video = IconData(0xf147, fontFamily: "Zulip Icons");
+
   // END GENERATED ICON DATA
 }
 

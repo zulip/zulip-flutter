@@ -113,6 +113,14 @@ InitialSnapshot _$InitialSnapshotFromJson(
   ),
   realmMandatoryTopics: json['realm_mandatory_topics'] as bool?,
   realmName: json['realm_name'] as String,
+  realmVideoChatProvider:
+      $enumDecodeNullable(
+        _$RealmVideoChatProviderEnumMap,
+        json['realm_video_chat_provider'],
+        unknownValue: RealmVideoChatProvider.unknown,
+      ) ??
+      RealmVideoChatProvider.unknown,
+  realmJitsiServerUrl: json['realm_jitsi_server_url'] as String?,
   realmWaitingPeriodThreshold: (json['realm_waiting_period_threshold'] as num)
       .toInt(),
   realmMessageContentDeleteLimitSeconds:
@@ -137,6 +145,7 @@ InitialSnapshot _$InitialSnapshotFromJson(
           .toList() ??
       [],
   serverEmojiDataUrl: Uri.parse(json['server_emoji_data_url'] as String),
+  serverJitsiServerUrl: json['server_jitsi_server_url'] as String?,
   eventQueueLongpollTimeoutSeconds:
       (json['event_queue_longpoll_timeout_seconds'] as num).toInt(),
   realmModerationRequestChannelId:
@@ -210,6 +219,8 @@ Map<String, dynamic> _$InitialSnapshotToJson(
   'realm_topics_policy': _$RealmTopicsPolicyEnumMap[instance.realmTopicsPolicy],
   'realm_mandatory_topics': instance.realmMandatoryTopics,
   'realm_name': instance.realmName,
+  'realm_video_chat_provider': instance.realmVideoChatProvider,
+  'realm_jitsi_server_url': instance.realmJitsiServerUrl,
   'realm_waiting_period_threshold': instance.realmWaitingPeriodThreshold,
   'realm_message_content_delete_limit_seconds':
       instance.realmMessageContentDeleteLimitSeconds,
@@ -223,6 +234,7 @@ Map<String, dynamic> _$InitialSnapshotToJson(
   'max_file_upload_size_mib': instance.maxFileUploadSizeMib,
   'server_thumbnail_formats': instance.serverThumbnailFormats,
   'server_emoji_data_url': instance.serverEmojiDataUrl.toString(),
+  'server_jitsi_server_url': instance.serverJitsiServerUrl,
   'event_queue_longpoll_timeout_seconds':
       instance.eventQueueLongpollTimeoutSeconds,
   'realm_moderation_request_channel_id':
@@ -255,6 +267,19 @@ const _$RealmTopicsPolicyEnumMap = {
   RealmTopicsPolicy.allowEmptyTopic: 'allow_empty_topic',
   RealmTopicsPolicy.disableEmptyTopic: 'disable_empty_topic',
   RealmTopicsPolicy.unknown: 'unknown',
+};
+
+const _$RealmVideoChatProviderEnumMap = {
+  RealmVideoChatProvider.none: 0,
+  RealmVideoChatProvider.jitsiMeet: 1,
+  RealmVideoChatProvider.zoomUserOAuth: 3,
+  RealmVideoChatProvider.bigBlueButton: 4,
+  RealmVideoChatProvider.zoomServerToServerOAuth: 5,
+  RealmVideoChatProvider.constructorGroups: 6,
+  RealmVideoChatProvider.nextcloudTalk: 7,
+  RealmVideoChatProvider.webexUserOAuth: 8,
+  RealmVideoChatProvider.googleMeetUserOAuth: 9,
+  RealmVideoChatProvider.unknown: null,
 };
 
 RealmDefaultExternalAccount _$RealmDefaultExternalAccountFromJson(

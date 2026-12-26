@@ -71,6 +71,9 @@ void main() {
     bool foundOldest = true,
     bool? mandatoryTopics,
     RealmTopicsPolicy? realmTopicsPolicy,
+    RealmVideoChatProvider? realmVideoChatProvider,
+    String? realmJitsiServerUrl,
+    String? serverJitsiServerUrl = 'https://meet.jit.si',
     int? zulipFeatureLevel,
     int? maxTopicLength,
     bool skipPumpAndSettle = false,
@@ -101,9 +104,12 @@ void main() {
       zulipFeatureLevel: zulipFeatureLevel,
       realmTopicsPolicy: realmTopicsPolicy,
       realmMandatoryTopics: mandatoryTopics,
+      realmVideoChatProvider: realmVideoChatProvider,
+      realmJitsiServerUrl: realmJitsiServerUrl,
       realmAllowMessageEditing: true,
       realmMessageContentEditLimitSeconds: null,
       maxTopicLength: maxTopicLength,
+      serverJitsiServerUrl: serverJitsiServerUrl,
     ));
 
     store = await testBinding.globalStore.perAccount(selfAccount.id);
@@ -1806,6 +1812,92 @@ void main() {
     });
   });
 
+  group('add video call', () {
+    final buttonFinder = find.widgetWithIcon(IconButton, ZulipIcons.video);
+
+    Future<void> prepare(WidgetTester tester, {
+      RealmVideoChatProvider realmVideoChatProvider = .jitsiMeet,
+      String? realmJitsiServerUrl,
+      String? serverJitsiServerUrl = 'https://meet.jit.si',
+    }) async {
+      TypingNotifier.debugEnable = false;
+      addTearDown(TypingNotifier.debugReset);
+
+      await prepareComposeBox(tester,
+        narrow: DmNarrow.withUser(eg.otherUser.userId, selfUserId: eg.selfUser.userId),
+        otherUsers: [eg.otherUser],
+        realmVideoChatProvider: realmVideoChatProvider,
+        realmJitsiServerUrl: realmJitsiServerUrl,
+        serverJitsiServerUrl: serverJitsiServerUrl);
+    }
+
+    group('Jitsi Meet', () {
+      Future<void> checkInsertsCallAt(WidgetTester tester, String urlPrefix) async {
+        await tester.tap(buttonFinder);
+        await tester.pump();
+        check(controller!.content.text).matchesPattern(RegExp(
+          r'^\[Join video call\.\]\(' + RegExp.escape(urlPrefix)
+          + r'[0-9]{15}#config\.startWithVideoMuted=false\)\n\n$'));
+      }
+
+      testWidgets('use server-level URL', (tester) async {
+        await prepare(tester,
+          realmJitsiServerUrl: null,
+          serverJitsiServerUrl: 'https://jitsi.server.example');
+        await checkInsertsCallAt(tester, 'https://jitsi.server.example/');
+        check(controller!.contentFocusNode.hasFocus).isTrue();
+      });
+
+      testWidgets('prefer realm-level URL', (tester) async {
+        await prepare(tester,
+          realmJitsiServerUrl: 'https://jitsi.realm.example',
+          serverJitsiServerUrl: 'https://jitsi.server.example');
+        await checkInsertsCallAt(tester, 'https://jitsi.realm.example/');
+      });
+
+      testWidgets('server URL has trailing slash', (tester) async {
+        await prepare(tester, realmJitsiServerUrl: 'https://jitsi.example/meet/');
+        await checkInsertsCallAt(tester, 'https://jitsi.example/meet/');
+      });
+
+      testWidgets('insert at cursor', (tester) async {
+        await prepare(tester);
+        await enterContent(tester, 'before after');
+        controller!.content.selection = const TextSelection.collapsed(offset: 7);
+        await tester.tap(buttonFinder);
+        await tester.pump();
+        check(controller!.content.text)
+          ..startsWith('before [Join video call.](https://meet.jit.si/')
+          ..endsWith(')\n\nafter');
+      });
+
+      testWidgets('new call each time', (tester) async {
+        await prepare(tester);
+        await tester.tap(buttonFinder);
+        await tester.tap(buttonFinder);
+        await tester.pump();
+        final ids = RegExp(r'[0-9]{15}').allMatches(controller!.content.text)
+          .map((match) => match[0]).toList();
+        check(ids).length.equals(2);
+        check(ids.toSet()).length.equals(2);
+      });
+
+      testWidgets('no button when no Jitsi server configured', (tester) async {
+        await prepare(tester,
+          realmJitsiServerUrl: null, serverJitsiServerUrl: null);
+        check(buttonFinder).findsNothing();
+      });
+    });
+
+    for (final provider in RealmVideoChatProvider.values) {
+      if (provider == .jitsiMeet) continue;
+      testWidgets('no button when provider is unsupported: ${provider.name}', (tester) async {
+        await prepare(tester, realmVideoChatProvider: provider);
+        check(buttonFinder).findsNothing();
+      });
+    }
+  });
+
   group('error banner', () {
     final zulipLocalizations = GlobalLocalizations.zulipLocalizations;
 
@@ -1823,6 +1915,7 @@ void main() {
       check(attachButtonFinder(ZulipIcons.attach_file).evaluate().length).equals(areShown ? 1 : 0);
       check(attachButtonFinder(ZulipIcons.image).evaluate().length).equals(areShown ? 1 : 0);
       check(attachButtonFinder(ZulipIcons.camera).evaluate().length).equals(areShown ? 1 : 0);
+      check(attachButtonFinder(ZulipIcons.video).evaluate().length).equals(areShown ? 1 : 0);
     }
 
     void checkBannerWithLabel(String label, {required bool isShown}) {
