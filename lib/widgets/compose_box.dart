@@ -320,6 +320,34 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     }
   }
 
+  /// Inserts [newText] in [text] on its own line.
+  ///
+  /// Assumes [newText] is not empty and consists entirely of complete lines
+  /// (each line ends with a newline).
+  ///
+  /// Inserts at [insertionIndex]. If that's at the start of the text or right
+  /// after a newline, no newline is added before.
+  ///
+  /// If there is already a newline right after the insertion point, reuses it
+  /// and advances the cursor past it instead of adding another newline.
+  void insertAsOwnLine(String newText) {
+    assert(newText.isNotEmpty);
+    assert(newText.endsWith('\n'));
+    final i = insertionIndex();
+    final textBefore = text.substring(0, i.start);
+    final paddingBefore = (textBefore.isEmpty || textBefore.endsWith('\n'))
+      ? ''
+      : '\n';
+    if (text.substring(i.start).startsWith('\n')) {
+      final textWithoutTrailingNewline = newText.substring(0, newText.length - 1);
+      final partial = value.replaced(i, paddingBefore + textWithoutTrailingNewline);
+      value = partial.copyWith(
+        selection: TextSelection.collapsed(offset: partial.selection.start + 1));
+    } else {
+      value = value.replaced(i, '$paddingBefore$newText');
+    }
+  }
+
   /// Tells the controller that a quote-and-reply has started.
   ///
   /// Returns an int "tag" that should be passed to registerQuoteAndReplyEnd on
@@ -376,7 +404,7 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     final placeholder = inlineLink(linkText, '');
     _uploads[tag] = (filename: filename, placeholder: placeholder);
     notifyListeners(); // _uploads change could affect validationErrors
-    value = value.replaced(insertionIndex(), '$placeholder\n\n');
+    insertAsOwnLine('$placeholder\n');
     return tag;
   }
 
@@ -389,13 +417,13 @@ class ComposeContentController extends ComposeController<ContentValidationError>
     assert(val != null, 'registerUploadEnd called twice for same tag');
     final (:filename, :placeholder) = val!;
     final int startIndex = text.indexOf(placeholder);
-    final replacementRange = startIndex >= 0
-      ? TextRange(start: startIndex, end: startIndex + placeholder.length)
-      : insertionIndex();
-
-    value = value.replaced(
-      replacementRange,
-      url == null ? '' : inlineLink(filename, url));
+    if (startIndex >= 0) {
+      value = value.replaced(
+        TextRange(start: startIndex, end: startIndex + placeholder.length),
+        url == null ? '' : inlineLink(filename, url));
+    } else if (url != null) {
+      insertAsOwnLine('${inlineLink(filename, url)}\n');
+    }
     _uploads.remove(tag);
     notifyListeners(); // _uploads change could affect validationErrors
   }
