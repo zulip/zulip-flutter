@@ -335,30 +335,30 @@ void main() {
   });
 
   group('ComposeContentController', () {
-    group('insertPadded', () {
-      // Like `parseMarkedText` in test/model/autocomplete_test.dart,
-      //   but a bit different -- could maybe deduplicate some.
-      TextEditingValue parseMarkedText(String markedText) {
-        final textBuffer = StringBuffer();
-        int? insertionPoint;
-        int i = 0;
-        for (final char in markedText.codeUnits) {
-          if (char == 94 /* ^ */) {
-            if (insertionPoint != null) {
-              throw Exception('Test error: too many ^ in input');
-            }
-            insertionPoint = i;
-            continue;
+    // Like `parseMarkedText` in test/model/autocomplete_test.dart,
+    //   but a bit different -- could maybe deduplicate some.
+    TextEditingValue parseMarkedText(String markedText) {
+      final textBuffer = StringBuffer();
+      int? insertionPoint;
+      int i = 0;
+      for (final char in markedText.codeUnits) {
+        if (char == 94 /* ^ */) {
+          if (insertionPoint != null) {
+            throw Exception('Test error: too many ^ in input');
           }
-          textBuffer.writeCharCode(char);
-          i++;
+          insertionPoint = i;
+          continue;
         }
-        if (insertionPoint == null) {
-          throw Exception('Test error: expected ^ in input');
-        }
-        return TextEditingValue(text: textBuffer.toString(), selection: TextSelection.collapsed(offset: insertionPoint));
+        textBuffer.writeCharCode(char);
+        i++;
       }
+      if (insertionPoint == null) {
+        throw Exception('Test error: expected ^ in input');
+      }
+      return TextEditingValue(text: textBuffer.toString(), selection: TextSelection.collapsed(offset: insertionPoint));
+    }
 
+    group('insertPadded', () {
       /// Test the given `insertPadded` call, in a convenient format.
       ///
       /// In valueBefore, represent the insertion point as "^".
@@ -433,6 +433,106 @@ void main() {
           '\n\n^\n',     'a\n', '\n\na\n\n^');
         testInsertPadded('text start; two empty lines; insertion point; two empty lines',
           '\n\n^\n\n',   'a\n', '\n\na\n\n^\n');
+      });
+    });
+
+    group('insertAsOwnLine', () {
+      /// Test the given `insertAsOwnLine` call, in a convenient format.
+      ///
+      /// In valueBefore, represent the insertion point as "^".
+      /// In expectedValue, represent the collapsed selection as "^".
+      void testInsertAsOwnLine(String description, String valueBefore, String textToInsert, String expectedValue) {
+        test(description, () {
+          store = eg.store();
+          final controller = ComposeContentController(store: store);
+          controller.value = parseMarkedText(valueBefore);
+          controller.insertAsOwnLine(textToInsert);
+          check(controller.value).equals(parseMarkedText(expectedValue));
+        });
+      }
+
+      testInsertAsOwnLine('empty; insert one line',
+        '^', 'a\n',    'a\n^');
+      testInsertAsOwnLine('empty; insert two lines',
+        '^', 'a\nb\n', 'a\nb\n^');
+
+      group('insert at end', () {
+        testInsertAsOwnLine('one empty line; insert one line',
+          '\n^',     'a\n',    '\na\n^');
+        testInsertAsOwnLine('two empty lines; insert one line',
+          '\n\n^',   'a\n',    '\n\na\n^');
+        testInsertAsOwnLine('one line, incomplete; insert one line',
+          'a^',      'b\n',    'a\nb\n^');
+        testInsertAsOwnLine('one line, complete; insert one line',
+          'a\n^',    'b\n',    'a\nb\n^');
+        testInsertAsOwnLine('multiple lines, last is incomplete; insert one line',
+          'a\nb^',   'c\n',    'a\nb\nc\n^');
+        testInsertAsOwnLine('multiple lines, last is complete; insert one line',
+          'a\nb\n^', 'c\n',    'a\nb\nc\n^');
+        testInsertAsOwnLine('multiple lines, last is complete; insert two lines',
+          'a\nb\n^', 'c\nd\n', 'a\nb\nc\nd\n^');
+      });
+
+      group('insert at start', () {
+        testInsertAsOwnLine('one empty line; insert one line',
+          '^\n',     'a\n',    'a\n^');
+        testInsertAsOwnLine('two empty lines; insert one line',
+          '^\n\n',   'a\n',    'a\n^\n');
+        testInsertAsOwnLine('one line, incomplete; insert one line',
+          '^a',      'b\n',    'b\n^a');
+        testInsertAsOwnLine('one line, complete; insert one line',
+          '^a\n',    'b\n',    'b\n^a\n');
+        testInsertAsOwnLine('multiple lines, last is incomplete; insert one line',
+          '^a\nb',   'c\n',    'c\n^a\nb');
+        testInsertAsOwnLine('multiple lines, last is complete; insert one line',
+          '^a\nb\n', 'c\n',    'c\n^a\nb\n');
+        testInsertAsOwnLine('multiple lines, last is complete; insert two lines',
+          '^a\nb\n', 'c\nd\n', 'c\nd\n^a\nb\n');
+      });
+
+      group('insert in middle', () {
+        testInsertAsOwnLine('middle of line',
+          'a^a\n',       'b\n', 'a\nb\n^a\n');
+        testInsertAsOwnLine('start of non-empty line, after empty line',
+          'b\n\n^a\n',   'c\n', 'b\n\nc\n^a\n');
+        testInsertAsOwnLine('end of non-empty line, before non-empty line',
+          'a^\nb\n',     'c\n', 'a\nc\n^b\n');
+        testInsertAsOwnLine('start of non-empty line, after non-empty line',
+          'a\n^b\n',     'c\n', 'a\nc\n^b\n');
+        testInsertAsOwnLine('text start; one empty line; insertion point; one empty line',
+          '\n^\n',       'a\n', '\na\n^');
+        testInsertAsOwnLine('text start; one empty line; insertion point; two empty lines',
+          '\n^\n\n',     'a\n', '\na\n^\n');
+        testInsertAsOwnLine('text start; two empty lines; insertion point; one empty line',
+          '\n\n^\n',     'a\n', '\n\na\n^');
+        testInsertAsOwnLine('text start; two empty lines; insertion point; two empty lines',
+          '\n\n^\n\n',   'a\n', '\n\na\n^\n');
+      });
+    });
+
+    group('registerUploadEnd', () {
+      test('placeholder deleted before success; inserts link on its own line', () {
+        final zulipLocalizations = GlobalLocalizations.zulipLocalizations;
+        store = eg.store();
+        final controller = ComposeContentController(store: store);
+        controller.value = parseMarkedText('thanks!^');
+        final tag = controller.registerUploadStart('image.jpg', zulipLocalizations);
+        check(controller.value).equals(parseMarkedText('thanks!\n[Uploading image.jpg…]()\n^'));
+
+        controller.value = parseMarkedText('thanks!^');
+        controller.registerUploadEnd(tag, '/user_uploads/1/image.jpg');
+        check(controller.value).equals(parseMarkedText('thanks!\n[image.jpg](/user_uploads/1/image.jpg)\n^'));
+      });
+
+      test('placeholder deleted before failure; leaves text unchanged', () {
+        final zulipLocalizations = GlobalLocalizations.zulipLocalizations;
+        store = eg.store();
+        final controller = ComposeContentController(store: store);
+        controller.value = parseMarkedText('thanks!^');
+        final tag = controller.registerUploadStart('image.jpg', zulipLocalizations);
+        controller.value = parseMarkedText('thanks!^');
+        controller.registerUploadEnd(tag, null);
+        check(controller.value).equals(parseMarkedText('thanks!^'));
       });
     });
 
@@ -1333,7 +1433,7 @@ void main() {
           checkNoDialog(tester);
 
           check(controller!.content.text)
-            .equals('see image: [Uploading image.jpg…]()\n\n');
+            .equals('see image: \n[Uploading image.jpg…]()\n');
           // (the request is checked more thoroughly in API tests)
           check(connection.lastRequest!).isA<http.MultipartRequest>()
             ..method.equals('POST')
@@ -1349,7 +1449,7 @@ void main() {
 
           await tester.pump(const Duration(seconds: 1));
           check(controller!.content.text)
-            .equals('see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n');
+            .equals('see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n');
           checkAppearsLoading(tester, false);
         }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
@@ -1384,17 +1484,17 @@ void main() {
           checkNoDialog(tester);
 
           check(controller!.content.text).equals(
-            'see image: [Uploading image.jpg…]()\n\n[Uploading test.gif…]()\n\n');
+            'see image: \n[Uploading image.jpg…]()\n[Uploading test.gif…]()\n');
           checkAppearsLoading(tester, true);
 
           await tester.pump(const Duration(seconds: 1));
           check(controller!.content.text).equals(
-            'see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n[Uploading test.gif…]()\n\n');
+            'see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n[Uploading test.gif…]()\n');
           checkAppearsLoading(tester, true);
 
           await tester.pump(const Duration(seconds: 1));
           check(controller!.content.text).equals(
-            'see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n[test.gif](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/test.gif)\n\n');
+            'see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n[test.gif](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/test.gif)\n');
           checkAppearsLoading(tester, false);
         }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
@@ -1422,11 +1522,11 @@ void main() {
           check(reportedErrors).single.equals('Could not read file: missing.jpg');
 
           check(controller!.content.text)
-            .equals('see image: [Uploading image.jpg…]()\n\n');
+            .equals('see image: \n[Uploading image.jpg…]()\n');
 
           await tester.pump(const Duration(seconds: 1));
           check(controller!.content.text)
-            .equals('see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n');
+            .equals('see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n');
         }, variant: const TargetPlatformVariant({TargetPlatform.android}));
       },
       // These tests fail on Windows because [XFile.name] splits on
@@ -1461,7 +1561,7 @@ void main() {
         checkNoDialog(tester);
 
         check(controller!.content.text)
-          .equals('see image: [Uploading image.jpg…]()\n\n');
+          .equals('see image: \n[Uploading image.jpg…]()\n');
         // (the request is checked more thoroughly in API tests)
         check(connection.lastRequest!).isA<http.MultipartRequest>()
           ..method.equals('POST')
@@ -1477,7 +1577,7 @@ void main() {
 
         await tester.pump(const Duration(seconds: 1));
         check(controller!.content.text)
-          .equals('see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n');
+          .equals('see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n');
         checkAppearsLoading(tester, false);
       }, variant: const TargetPlatformVariant({TargetPlatform.iOS}),
       // TODO(upstream): unskip after fix to https://github.com/flutter/flutter/issues/161073
@@ -1505,11 +1605,11 @@ void main() {
         check(reportedErrors).single.equals('Could not read file: missing.jpg');
 
         check(controller!.content.text)
-          .equals('see image: [Uploading image.jpg…]()\n\n');
+          .equals('see image: \n[Uploading image.jpg…]()\n');
 
         await tester.pump(const Duration(seconds: 1));
         check(controller!.content.text)
-          .equals('see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n');
+          .equals('see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n');
       }, variant: const TargetPlatformVariant({TargetPlatform.iOS}),
       // TODO(upstream): unskip after fix to https://github.com/flutter/flutter/issues/161073
       skip: Platform.isWindows);
@@ -1655,7 +1755,7 @@ void main() {
         checkNoDialog(tester);
 
         check(controller!.content.text)
-          .equals('see image: [Uploading image.jpg…]()\n\n');
+          .equals('see image: \n[Uploading image.jpg…]()\n');
         // (the request is checked more thoroughly in API tests)
         check(connection.lastRequest!).isA<http.MultipartRequest>()
           ..method.equals('POST')
@@ -1671,7 +1771,7 @@ void main() {
 
         await tester.pump(const Duration(seconds: 1));
         check(controller!.content.text)
-          .equals('see image: [image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n\n');
+          .equals('see image: \n[image.jpg](/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/image.jpg)\n');
         checkAppearsLoading(tester, false);
       });
 
@@ -1697,12 +1797,12 @@ void main() {
       await tester.tap(find.byIcon(ZulipIcons.attach_file));
       await tester.pump();
       check(controller!.content.text)
-        .equals('[Uploading 한국어 파일.txt…]()\n\n');
+        .equals('[Uploading 한국어 파일.txt…]()\n');
 
       await tester.pump(Duration.zero);
       check(controller!.content.text)
         .equals('[한국어 파일.txt]('
-          '/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/한국어 파일.txt)\n\n');
+          '/user_uploads/1/4e/m2A3MSqFnWRLUf9SaPzQ0Up_/한국어 파일.txt)\n');
     });
 
     group('attach from keyboard', () {
@@ -1748,7 +1848,7 @@ void main() {
 
         await tester.pump();
         check(controller!.content.text)
-          .equals('see image: [Uploading test.gif…]()\n\n');
+          .equals('see image: \n[Uploading test.gif…]()\n');
         // (the request is checked more thoroughly in API tests)
         check(connection.lastRequest!).isA<http.MultipartRequest>()
           ..method.equals('POST')
@@ -1764,7 +1864,7 @@ void main() {
 
         await tester.pump(Duration.zero);
         check(controller!.content.text)
-          .equals('see image: [test.gif]($uploadUrl)\n\n');
+          .equals('see image: \n[test.gif]($uploadUrl)\n');
         checkAppearsLoading(tester, false);
       });
 
@@ -2750,7 +2850,7 @@ void main() {
         connection.prepare(json: UpdateMessageResult().toJson());
         await tester.tap(find.widgetWithText(ZulipWebUiKitButton, 'Save'));
         checkRequest(messageId,
-          prevContent: 'foo', content: 'some new content[file.jpg](/path/file.jpg)');
+          prevContent: 'foo', content: 'some new content\n[file.jpg](/path/file.jpg)');
         await tester.pump(Duration.zero);
         checkNotInEditingMode(tester, narrow: narrow);
 
