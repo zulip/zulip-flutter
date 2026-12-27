@@ -64,14 +64,16 @@ void main() {
           narrow = DmNarrow.ofMessage(message, selfUserId: eg.selfUser.userId);
       }
 
+      final transitionDurationObserver = TransitionDurationObserver();
       connection.prepare(json: eg.newestGetMessagesResult(
         foundOldest: true, messages: [message]).toJson());
       await tester.pumpWidget(TestZulipApp(accountId: eg.selfAccount.id,
+        navigatorObservers: [transitionDurationObserver],
         child: MessageListPage(initNarrow: narrow)));
       await tester.pumpAndSettle();
 
       await tester.longPress(find.byType(MessageContent));
-      await tester.pump(const Duration(milliseconds: 250));
+      await transitionDurationObserver.pumpPastTransition(tester);
       check(find.byType(BottomSheet)).findsOne();
 
       final reportButton = find.descendant(
