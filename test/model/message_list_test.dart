@@ -1817,6 +1817,24 @@ void main() {
       checkHasMessageIds([]);
     });
 
+    test('in ChannelNarrow, ignore other channels', () async {
+      await prepare(narrow: ChannelNarrow(stream.streamId));
+      await prepareMutes();
+      final otherStream = eg.stream();
+      await store.addStream(otherStream);
+      await store.addSubscription(eg.subscription(otherStream));
+      await store.setUserTopic(otherStream, topic, UserTopicVisibilityPolicy.muted);
+      await prepareMessages(foundOldest: true, messages: [
+        eg.streamMessage(id: 1, stream: stream, topic: topic),
+      ]);
+      checkHasMessageIds([1]);
+
+      await store.setUserTopic(otherStream, topic, UserTopicVisibilityPolicy.none);
+      checkNotNotified();
+      check(model).fetched.isTrue();
+      checkHasMessageIds([1]);
+    });
+
     test('in TopicNarrow, stay visible', () async {
       await prepare(narrow: eg.topicNarrow(stream.streamId, topic));
       await prepareMutes();
@@ -1914,6 +1932,150 @@ void main() {
       // The new policy does get applied when the fetch eventually completes.
       await fetchFuture;
       checkNotifiedOnce();
+      checkHasMessageIds([1]);
+    });
+  });
+
+  group('SubscriptionUpdateEvent', () {
+    // The ChannelStore.willAffectIfTopicVisible method has its own
+    // thorough unit tests.  So these tests focus on the rest of the logic.
+
+    final stream = eg.stream();
+
+    Future<void> setChannelMuted(bool isMuted) async {
+      await store.updateSubscription(
+        stream.streamId, SubscriptionProperty.isMuted, isMuted);
+    }
+
+    test('mute a channel', () => awaitFakeAsync((async) async {
+      await prepare(narrow: const CombinedFeedNarrow());
+      await store.addStream(stream);
+      await store.addSubscription(eg.subscription(stream));
+      await store.setUserTopic(stream, 'unmuted', UserTopicVisibilityPolicy.unmuted);
+      final otherStream = eg.stream();
+      await store.addStream(otherStream);
+      await store.addSubscription(eg.subscription(otherStream));
+      await prepareMessages(foundOldest: true, messages: [
+        eg.streamMessage(id: 1, stream: stream, topic: 'foo'),
+        eg.streamMessage(id: 2, stream: stream, topic: 'unmuted'),
+        eg.streamMessage(id: 3, stream: otherStream, topic: 'foo'),
+        eg.dmMessage(    id: 4, from: eg.otherUser, to: [eg.selfUser]),
+      ]);
+      checkHasMessageIds([1, 2, 3, 4]);
+
+      await prepareOutboxMessagesTo([
+        StreamDestination(stream.streamId, eg.t('foo')),
+        StreamDestination(stream.streamId, eg.t('unmuted')),
+        StreamDestination(otherStream.streamId, eg.t('foo')),
+      ]);
+      async.elapse(kLocalEchoDebounceDuration);
+      checkNotified(count: 3);
+
+      await setChannelMuted(true);
+      checkNotifiedOnce();
+      checkHasMessageIds([2, 3, 4]);
+      check(model).outboxMessages.deepEquals(<Condition<Object?>>[
+        (it) => it.isA<StreamOutboxMessage>().conversation
+                  ..streamId.equals(stream.streamId)
+                  ..topic.equals(eg.t('unmuted')),
+        (it) => it.isA<StreamOutboxMessage>().conversation
+                  .streamId.equals(otherStream.streamId),
+      ]);
+    }));
+
+    test('mute a channel, no affected messages -> no notification', () async {
+      await prepare(narrow: const CombinedFeedNarrow());
+      await store.addStream(stream);
+      await store.addSubscription(eg.subscription(stream));
+      await store.setUserTopic(stream, 'unmuted', UserTopicVisibilityPolicy.unmuted);
+      await prepareMessages(foundOldest: true, messages: [
+        eg.streamMessage(id: 1, stream: stream, topic: 'unmuted'),
+      ]);
+      checkHasMessageIds([1]);
+
+      await setChannelMuted(true);
+      checkNotNotified();
+      checkHasMessageIds([1]);
+    });
+
+    test('unmute a channel -> refetch from scratch', () => awaitFakeAsync((async) async {
+      await prepare(narrow: const CombinedFeedNarrow());
+      await store.addStream(stream);
+      await store.addSubscription(eg.subscription(stream, isMuted: true));
+      final messages = <Message>[
+        eg.dmMessage(id: 1, from: eg.otherUser, to: [eg.selfUser]),
+        eg.streamMessage(id: 2, stream: stream, topic: 'foo'),
+      ];
+      await prepareMessages(foundOldest: true, messages: messages);
+      checkHasMessageIds([1]);
+
+      connection.prepare(
+        json: newestResult(foundOldest: true, messages: messages).toJson());
+      await setChannelMuted(false);
+      checkNotifiedOnce();
+      check(model).fetched.isFalse();
+      checkHasMessageIds([]);
+
+      async.elapse(Duration.zero);
+      checkNotifiedOnce();
+      checkHasMessageIds([1, 2]);
+    }));
+
+    test('unmute a channel before initial fetch completes -> do nothing', () async {
+      await prepare(narrow: const CombinedFeedNarrow());
+      await store.addStream(stream);
+      await store.addSubscription(eg.subscription(stream, isMuted: true));
+      final messages = [
+        eg.streamMessage(id: 1, stream: stream, topic: 'foo'),
+      ];
+
+      connection.prepare(
+        json: newestResult(foundOldest: true, messages: messages).toJson());
+      final fetchFuture = model.fetchInitial();
+
+      await setChannelMuted(false);
+      checkNotNotified();
+
+      // The new mutedness does get applied when the fetch eventually completes.
+      await fetchFuture;
+      checkNotifiedOnce();
+      checkHasMessageIds([1]);
+    });
+
+    test('in ChannelNarrow, do nothing', () async {
+      await prepare(narrow: ChannelNarrow(stream.streamId));
+      await store.addStream(stream);
+      await store.addSubscription(eg.subscription(stream));
+      await prepareMessages(foundOldest: true, messages: [
+        eg.streamMessage(id: 1, stream: stream, topic: 'foo'),
+      ]);
+      checkHasMessageIds([1]);
+
+      // Muting the channel doesn't remove the message
+      // (whereas it would in the combined feed).
+      await setChannelMuted(true);
+      checkNotNotified();
+      checkHasMessageIds([1]);
+
+      // Unmuting the channel doesn't cause a refetch
+      // (whereas it would in the combined feed).
+      await setChannelMuted(false);
+      checkNotNotified();
+      checkHasMessageIds([1]);
+    });
+
+    test('other subscription property -> do nothing', () async {
+      await prepare(narrow: const CombinedFeedNarrow());
+      await store.addStream(stream);
+      await store.addSubscription(eg.subscription(stream));
+      await prepareMessages(foundOldest: true, messages: [
+        eg.streamMessage(id: 1, stream: stream, topic: 'foo'),
+      ]);
+      checkHasMessageIds([1]);
+
+      await store.updateSubscription(
+        stream.streamId, SubscriptionProperty.pinToTop, true);
+      checkNotNotified();
       checkHasMessageIds([1]);
     });
   });
@@ -3339,24 +3501,22 @@ void main() {
         eg.streamMessage(id: startingId + 1,
           stream: stream, topic: mutedTopic, flags: [MessageFlag.streamWildcardMentioned]),
         eg.streamMessage(id: startingId + 2,
-          stream: stream, topic: mutedTopic, flags: [MessageFlag.wildcardMentioned]),
-        eg.streamMessage(id: startingId + 3,
           stream: stream, topic: mutedTopic, flags: [MessageFlag.mentioned]),
-        eg.dmMessage(id: startingId + 4,
+        eg.dmMessage(id: startingId + 3,
           from: eg.otherUser, to: [eg.selfUser], flags: [MessageFlag.mentioned]),
       ];
 
       // Check filtering on fetchInitial…
       await prepareMessages(foundOldest: false, messages: getMessages(201));
       final expected = <int>[];
-      checkHasMessageIds(expected..addAll([201, 202, 203, 204, 205]));
+      checkHasMessageIds(expected..addAll([201, 202, 203, 204]));
 
       // … and on fetchOlder…
       connection.prepare(json: olderResult(
         anchor: 201, foundOldest: true, messages: getMessages(101)).toJson());
       await model.fetchOlder();
       checkNotified(count: 2);
-      checkHasMessageIds(expected..insertAll(0, [101, 102, 103, 104, 105]));
+      checkHasMessageIds(expected..insertAll(0, [101, 102, 103, 104]));
 
       // … and on MessageEvent.
       final messages = getMessages(301);
@@ -3681,7 +3841,11 @@ void main() {
   });
 
   group('findItemWithMessageId', () {
-    test('has MessageListDateSeparatorItem with null message ID', () => awaitFakeAsync((async) async {
+    test('has MessageListDateSeparatorItem with null message ID', () => awaitFakeAsync(
+        // Pin the clock, to noon, so the message is definitely dated on the
+        // previous calendar day. (This avoids flakes involving a 25-hour day
+        // when clocks fall back for Daylight Saving Time.)
+        initialTime: DateTime(2035, 8, 21, 12), (async) async {
       final stream = eg.stream();
       final message = eg.streamMessage(stream: stream, topic: 'topic',
         timestamp: eg.utcTimestamp(clock.daysAgo(1)));
@@ -3891,17 +4055,14 @@ void main() {
     doTest(narrow: MentionsNarrow(),                    expected: true);
   });
 
-  test('showSender is maintained correctly', () => awaitFakeAsync((async) async {
+  test('showSender is maintained correctly', () => awaitFakeAsync(
+      // Pin the clock, to avoid flakes that depend on the local time of day.
+      initialTime: DateTime(2035, 8, 21), (async) async {
     // TODO(#150): This will get more complicated with message moves.
     // Until then, we always compute this sequentially from oldest to newest.
     // So we just need to exercise the different cases of the logic for
     // whether the sender should be shown, but the difference between
     // fetchInitial and handleMessageEvent etc. doesn't matter.
-
-    // Elapse test's clock to a specific time, to avoid any flaky-ness
-    // that may be caused by a specific local time of the day.
-    final initialTime = DateTime(2035, 8, 21);
-    async.elapse(initialTime.difference(clock.now()));
 
     final now = clock.now();
     final t1 = eg.utcTimestamp(now.subtract(Duration(days: 1)));

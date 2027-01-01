@@ -1,6 +1,3 @@
-// TODO(#2463) stop using the deprecated members
-// ignore_for_file: deprecated_member_use
-
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
@@ -27,20 +24,6 @@ class ZulipLocalizationsAr extends ZulipLocalizations {
 
   @override
   String get aboutPageOpenSourceLicenses => '10.0.151.1';
-
-  @override
-  String get upgradeWelcomeDialogTitle => 'أهلا بك في تطبيق زوليب الجديد !';
-
-  @override
-  String get upgradeWelcomeDialogMessage =>
-      'You’ll find a familiar experience in a faster, sleeker package.';
-
-  @override
-  String get upgradeWelcomeDialogLinkText =>
-      'Check out the announcement blog post!';
-
-  @override
-  String get upgradeWelcomeDialogDismiss => 'هيا بنا';
 
   @override
   String get chooseAccountPageTitle => 'اختر حساب';
@@ -100,10 +83,6 @@ class ZulipLocalizationsAr extends ZulipLocalizations {
   @override
   String get permissionsDeniedCameraAccess =>
       'To upload an image, please grant Zulip additional permissions in Settings.';
-
-  @override
-  String get permissionsDeniedReadExternalStorage =>
-      'To upload files, please grant Zulip additional permissions in Settings.';
 
   @override
   String get actionSheetOptionSubscribe => 'Subscribe';
@@ -241,6 +220,12 @@ class ZulipLocalizationsAr extends ZulipLocalizations {
 
   @override
   String get actionSheetOptionHideMutedMessage => 'Hide muted message again';
+
+  @override
+  String get actionSheetOptionHideLinkPreviews => 'Hide link previews';
+
+  @override
+  String get actionSheetOptionShowLinkPreviews => 'Show link previews';
 
   @override
   String get actionSheetOptionShare => 'Share';
@@ -403,6 +388,10 @@ class ZulipLocalizationsAr extends ZulipLocalizations {
   }
 
   @override
+  String get errorCouldNotLoadSelectedFiles =>
+      'The selected files could not be loaded.';
+
+  @override
   String errorCouldNotReadFile(String filename) {
     return 'Could not read file: $filename';
   }
@@ -489,6 +478,12 @@ class ZulipLocalizationsAr extends ZulipLocalizations {
 
   @override
   String get errorUnstarMessageFailedTitle => 'Failed to unstar message';
+
+  @override
+  String get errorHideLinkPreviewsFailedTitle => 'Failed to hide link previews';
+
+  @override
+  String get errorShowLinkPreviewsFailedTitle => 'Failed to show link previews';
 
   @override
   String get errorCouldNotEditMessageTitle => 'Could not edit message';

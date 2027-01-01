@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:checks/checks.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_checks/flutter_checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart';
 import 'package:zulip/api/model/events.dart';
 import 'package:zulip/api/model/initial_snapshot.dart';
 import 'package:zulip/api/model/model.dart';
@@ -184,7 +184,10 @@ void main() {
     const someTopic = 'my topic';
     late StreamMessage someMessage;
 
-    Future<void> prepare({bool hasUnreadMessages = true}) async {
+    Future<void> prepare({
+      bool hasUnreadMessages = true,
+      bool isChannelPinned = false,
+    }) async {
       someChannel = eg.stream();
       someMessage = eg.streamMessage(
         stream: someChannel, topic: someTopic, sender: eg.otherUser,
@@ -198,7 +201,7 @@ void main() {
       await store.addUser(eg.selfUser);
       await store.addUser(eg.otherUser);
       await store.addStream(someChannel);
-      await store.addSubscription(eg.subscription(someChannel));
+      await store.addSubscription(eg.subscription(someChannel, pinToTop: isChannelPinned));
       await store.addMessage(someMessage);
     }
 
@@ -656,9 +659,7 @@ void main() {
       });
 
       testWidgets('channel subscribed, pinned', (tester) async {
-        await prepare();
-        await store.removeSubscription(someChannel.streamId);
-        await store.addSubscription(eg.subscription(someChannel, pinToTop: true));
+        await prepare(isChannelPinned: true);
         final narrow = ChannelNarrow(someChannel.streamId);
         check(store.subscriptions[narrow.channelId]).isNotNull()
           .pinToTop.isTrue();
@@ -697,9 +698,7 @@ void main() {
       });
 
       testWidgets('smoke: unpin', (tester) async {
-        await prepare();
-        await store.removeSubscription(someChannel.streamId);
-        await store.addSubscription(eg.subscription(someChannel, pinToTop: true));
+        await prepare(isChannelPinned: true);
         final narrow = ChannelNarrow(someChannel.streamId);
         await showFromMsglistAppBar(tester, narrow: narrow);
 
@@ -716,6 +715,30 @@ void main() {
               'value': false,
             }]),
           });
+      });
+
+      testWidgets('pin: request fails', (tester) async {
+        await prepare();
+        final narrow = ChannelNarrow(someChannel.streamId);
+        await showFromMsglistAppBar(tester, narrow: narrow);
+
+        connection.prepare(apiException: eg.apiBadRequest());
+        await tapButton(tester, 'Pin to top');
+        await tester.pump(Duration.zero);
+        checkErrorDialog(tester, expectedTitle: 'Failed to pin channel',
+          expectedMessage: 'Something failed');
+      });
+
+      testWidgets('unpin: request fails', (tester) async {
+        await prepare(isChannelPinned: true);
+        final narrow = ChannelNarrow(someChannel.streamId);
+        await showFromMsglistAppBar(tester, narrow: narrow);
+
+        connection.prepare(apiException: eg.apiBadRequest());
+        await tapButton(tester, 'Unpin from top');
+        await tester.pump(Duration.zero);
+        checkErrorDialog(tester, expectedTitle: 'Failed to unpin channel',
+          expectedMessage: 'Something failed');
       });
     });
 
@@ -1030,7 +1053,6 @@ void main() {
       Future<void> setupToTopicActionSheet(WidgetTester tester, {
         required bool? isChannelMuted,
         required UserTopicVisibilityPolicy visibilityPolicy,
-        int? zulipFeatureLevel,
       }) async {
         addTearDown(testBinding.reset);
 
@@ -1041,7 +1063,6 @@ void main() {
           isChannelSubscribed: isChannelMuted != null, // shorthand; see dartdoc
           isChannelMuted: isChannelMuted,
           visibilityPolicy: visibilityPolicy,
-          zulipFeatureLevel: zulipFeatureLevel,
         );
 
         final message = eg.streamMessage(
@@ -1148,33 +1169,6 @@ void main() {
             await setupToTopicActionSheet(tester,
               isChannelMuted: isChannelMuted,
               visibilityPolicy: visibilityPolicy);
-            checkButtons(buttons);
-          });
-        }
-      });
-
-      group('legacy: follow is unsupported when FL < 219', () {
-        final testCases = [
-          (false, UserTopicVisibilityPolicy.muted,    [unmute]),
-          (false, UserTopicVisibilityPolicy.none,     [mute]),
-          (false, UserTopicVisibilityPolicy.unmuted,  [mute]),
-          (false, UserTopicVisibilityPolicy.followed, [mute]),
-
-          (true,  UserTopicVisibilityPolicy.muted,    [unmute]),
-          (true,  UserTopicVisibilityPolicy.none,     [unmute]),
-          (true,  UserTopicVisibilityPolicy.unmuted,  [mute]),
-          (true,  UserTopicVisibilityPolicy.followed, [mute]),
-
-          (null,  UserTopicVisibilityPolicy.none,     <Finder>[]),
-        ];
-
-        for (final (isChannelMuted, visibilityPolicy, buttons) in testCases) {
-          final description = 'isChannelMuted: ${isChannelMuted ?? "(not subscribed)"}, $visibilityPolicy';
-          testWidgets(description, (tester) async {
-            await setupToTopicActionSheet(tester,
-              isChannelMuted: isChannelMuted,
-              visibilityPolicy: visibilityPolicy,
-              zulipFeatureLevel: 218);
             checkButtons(buttons);
           });
         }
@@ -2425,6 +2419,109 @@ void main() {
         check(contentFinder).findsNothing();
         check(revealButtonFinder).findsOne();
 
+        debugNetworkImageHttpClientProvider = null;
+      });
+    });
+
+    group('HideShowLinkPreviewsButton', () {
+      Future<Message> prepare(WidgetTester tester, {
+        String? content,
+        bool hidden = false,
+        int zulipFeatureLevel = 510,
+      }) async {
+        prepareBoringImageHttpClient();
+        final message = eg.streamMessage(
+          content: content ?? ContentExample.videoEmbedYoutube.html,
+          flags: [if (hidden) MessageFlag.hideLinkPreviews]);
+        await setupToMessageActionSheet(tester,
+          message: message,
+          narrow: TopicNarrow.ofMessage(message),
+          zulipFeatureLevel: zulipFeatureLevel);
+        return message;
+      }
+
+      Finder findButton(String label) => find.descendant(
+        of: actionSheetFinder,
+        matching: find.text(label, skipOffstage: false),
+        skipOffstage: false);
+
+      Future<void> tapButton(WidgetTester tester, String label) async {
+        await tester.ensureVisible(findButton(label));
+        await tester.tap(findButton(label));
+        await tester.pump(); // [MenuItemButton.onPressed] called in a post-frame callback: flutter/flutter@e4a39fa2e
+      }
+
+      testWidgets('no button when message has no link previews', (tester) async {
+        await prepare(tester, content: '<p>A message</p>');
+        check(findButton('Hide link previews')).findsNothing();
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('no button before FL 510', (tester) async {
+        await prepare(tester, zulipFeatureLevel: 509);
+        check(findButton('Hide link previews')).findsNothing();
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('hide success', (tester) async {
+        final message = await prepare(tester, hidden: false);
+
+        connection.prepare(json: {});
+        await tapButton(tester, 'Hide link previews');
+        await tester.pump(Duration.zero);
+        check(connection.lastRequest).isA<http.Request>()
+          ..method.equals('POST')
+          ..url.path.equals('/api/v1/messages/flags')
+          ..bodyFields.deepEquals({
+            'messages': jsonEncode([message.id]),
+            'op': 'add',
+            'flag': 'hide_link_previews',
+          });
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('show success', (tester) async {
+        final message = await prepare(tester, hidden: true);
+
+        connection.prepare(json: {});
+        await tapButton(tester, 'Show link previews');
+        await tester.pump(Duration.zero);
+        check(connection.lastRequest).isA<http.Request>()
+          ..method.equals('POST')
+          ..url.path.equals('/api/v1/messages/flags')
+          ..bodyFields.deepEquals({
+            'messages': jsonEncode([message.id]),
+            'op': 'remove',
+            'flag': 'hide_link_previews',
+          });
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('hide request has an error', (tester) async {
+        await prepare(tester, hidden: false);
+
+        connection.prepare(
+          apiException: eg.apiBadRequest(message: 'Invalid message(s)'));
+        await tapButton(tester, 'Hide link previews');
+        await tester.pump(Duration.zero); // error arrives; error dialog shows
+
+        await tester.tap(find.byWidget(checkErrorDialog(tester,
+          expectedTitle: 'Failed to hide link previews',
+          expectedMessage: 'Invalid message(s)')));
+        debugNetworkImageHttpClientProvider = null;
+      });
+
+      testWidgets('show request has an error', (tester) async {
+        await prepare(tester, hidden: true);
+
+        connection.prepare(
+          apiException: eg.apiBadRequest(message: 'Invalid message(s)'));
+        await tapButton(tester, 'Show link previews');
+        await tester.pump(Duration.zero); // error arrives; error dialog shows
+
+        await tester.tap(find.byWidget(checkErrorDialog(tester,
+          expectedTitle: 'Failed to show link previews',
+          expectedMessage: 'Invalid message(s)')));
         debugNetworkImageHttpClientProvider = null;
       });
     });
